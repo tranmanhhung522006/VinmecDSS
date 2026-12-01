@@ -55,20 +55,20 @@ export default function ShiftAllocationLab({token,onSaved}:{token:string;onSaved
   return <div className="lab-shell shift-lab">
     <header className="card lab-intro">
       <div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div>
-        <div className="micro">MULTI-WINDOW ALLOCATION / DECISION INTELLIGENCE</div>
+        <div className="micro">SHIFT ALLOCATION</div>
         <h2>Phân bổ bác sĩ-ca theo khung giờ</h2>
-        <p>Mô phỏng nhu cầu và giới hạn nguồn lực ở ba khung ca. Tìm phương án có tổng thiếu hụt thấp nhất trong ngân sách bác sĩ-ca.</p>
+        <p>Mô hình: Bounded Integer Enumeration</p>
       </div></div>
-      <div className="lab-intro-note"><ShieldAlert size={16}/> Phân bổ tổng hợp · Không xếp lịch cá nhân</div>
+      
     </header>
     <div className="lab-grid">
       <form className="card panel lab-form" onSubmit={calculate}>
         <div className="lab-section-title"><div><div className="micro">01 / GIỚI HẠN</div><h2>Nguồn lực tổng</h2></div>
           <button type="button" className="secondary" onClick={()=>{setInputs(defaults);setResult(null);setError('')}}>Đặt lại</button></div>
         <div className="lab-fields">
-          <label className="field">Ngân sách bác sĩ-ca<input type="number" required min="0" max="60" value={inputs.doctorSlotBudget} onChange={e=>setGlobal('doctorSlotBudget',Number(e.target.value))}/></label>
-          <label className="field">Bác sĩ-ca tham chiếu<input type="number" required min="0" max="60" value={inputs.currentDoctorSlots} onChange={e=>setGlobal('currentDoctorSlots',Number(e.target.value))}/></label>
-          <label className="field">Chi phí mỗi ca tăng thêm (₫)<input type="number" required min="0" max="100000000" value={inputs.costPerAdditionalSlotVnd} onChange={e=>setGlobal('costPerAdditionalSlotVnd',Number(e.target.value))}/></label>
+          <label className="field">Tổng bác sĩ-ca tối đa<input type="number" required min="0" max="60" value={inputs.doctorSlotBudget} onChange={e=>setGlobal('doctorSlotBudget',Number(e.target.value))}/></label>
+          <label className="field">Bác sĩ-ca cơ sở<input type="number" required min="0" max="60" value={inputs.currentDoctorSlots} onChange={e=>setGlobal('currentDoctorSlots',Number(e.target.value))}/></label>
+          <label className="field">Chi phí mỗi bác sĩ-ca bổ sung (₫)<input type="number" required min="0" max="100000000" value={inputs.costPerAdditionalSlotVnd} onChange={e=>setGlobal('costPerAdditionalSlotVnd',Number(e.target.value))}/></label>
           <label className="field">Công suất mục tiêu (%)<input type="number" required min="50" max="100" value={inputs.targetUtilizationPercent} onChange={e=>setGlobal('targetUtilizationPercent',Number(e.target.value))}/></label>
         </div>
         <div className="micro shift-section-label">02 / THÔNG SỐ TỪNG CA</div>
@@ -77,7 +77,7 @@ export default function ShiftAllocationLab({token,onSaved}:{token:string;onSaved
           <div className="lab-fields">
             <label className="field">Nhu cầu (lượt)<input type="number" required min="0" max="100000" value={row.demand} onChange={e=>setShift(i,'demand',Number(e.target.value))}/></label>
             <label className="field">Bác sĩ tối đa<input type="number" required min="0" max="20" value={row.maxDoctors} onChange={e=>setShift(i,'maxDoctors',Number(e.target.value))}/></label>
-            <label className="field">Phòng khám<input type="number" required min="0" max="20" value={row.rooms} onChange={e=>setShift(i,'rooms',Number(e.target.value))}/></label>
+            <label className="field">Phòng khám khả dụng<input type="number" required min="0" max="20" value={row.rooms} onChange={e=>setShift(i,'rooms',Number(e.target.value))}/></label>
             <label className="field">Lượt / bác sĩ-ca<input type="number" required min="1" max="200" value={row.visitsPerDoctor} onChange={e=>setShift(i,'visitsPerDoctor',Number(e.target.value))}/></label>
           </div>
         </section>)}
@@ -86,7 +86,7 @@ export default function ShiftAllocationLab({token,onSaved}:{token:string;onSaved
         {error&&<p role="alert" className="lab-error">{error}</p>}
       </form>
       <div className="lab-results">
-        {!result?<section className="card lab-empty"><Users size={34}/><h2>Phân bổ theo ba khung ca</h2><p>Nhập nhu cầu và giới hạn từng ca để tìm cách phân bổ bác sĩ-ca phù hợp.</p></section>:<>
+        {!result?<section className="card lab-empty"><Users size={34}/><h2>Chưa có kết quả phân bổ</h2></section>:<>
           {token&&<div className="lab-study-action"><span>Mô phỏng chưa được lưu và chưa phê duyệt.</span><button className="primary" type="button" disabled={saving} onClick={()=>void saveStudy()}>{saving?'Đang lưu…':'Lưu hồ sơ chờ Manager duyệt'}</button></div>}
           <section className="lab-metrics">
             <div className="card"><span><Users size={15}/> Bác sĩ-ca đề xuất</span><strong>{result.recommended.totalDoctorSlots}</strong><small>Ngân sách tối đa {result.inputs.doctorSlotBudget} ca</small></div>
@@ -98,15 +98,15 @@ export default function ShiftAllocationLab({token,onSaved}:{token:string;onSaved
             <div className="panel-head"><div><div className="micro">03 / KẾT QUẢ</div><h2>Phân bổ đề xuất theo ca</h2></div><button type="button" className="secondary" onClick={exportResults}><Download size={15}/> Xuất CSV</button></div>
             <div className="lab-table-scroll"><table><thead><tr><th>Ca</th><th>Nhu cầu</th><th>Bác sĩ-ca</th><th>Công suất KH</th><th>Thiếu</th></tr></thead>
               <tbody>{result.recommended.assignments.map(a=><tr key={a.name}><td><strong>{a.name}</strong></td><td>{fmt(a.demand)}</td><td>{a.doctors}</td><td>{fmt(a.plannedCapacity)}</td><td className={a.plannedShortfall?'shift-alert':''}>{fmt(a.plannedShortfall)}</td></tr>)}</tbody></table></div>
-            <p className="lab-caption">Mục tiêu: tối thiểu tổng thiếu hụt → chi phí ca bổ sung → số ca sử dụng. Đây là mô hình phân bổ tổng hợp, không xác định cá nhân bác sĩ làm việc vào ca nào.</p>
+            <p className="lab-caption">Bounded Integer Enumeration · Phân bổ tổng hợp, không xếp lịch cá nhân</p>
           </section>
           <section className="card panel lab-analysis">
             <div className="micro">04 / BASELINE COMPARISON</div><h2>Đánh đổi so với phân bổ tham chiếu</h2>
             <div className="shift-comparison"><div><small>PHÂN BỔ THAM CHIẾU</small><strong>{result.baseline.totalDoctorSlots} bác sĩ-ca</strong><span>Thiếu {fmt(result.baseline.plannedShortfall)} lượt</span></div>
               <div><small>PHƯƠNG ÁN TỐI ƯU</small><strong>{result.recommended.totalDoctorSlots} bác sĩ-ca</strong><span>Thiếu {fmt(result.recommended.plannedShortfall)} lượt</span></div></div>
-            <p className="lab-caption">Tham chiếu là cách chia luân phiên bác sĩ-ca vào ba ca từ mức đầu vào; không phải lịch trực đang áp dụng tại bệnh viện.</p>
+            <p className="lab-caption">Cơ sở: phân bổ luân phiên theo số bác sĩ-ca nhập vào.</p>
           </section>
-          <section className="card panel lab-limitations"><div className="micro">GIỚI HẠN CỦA MÔ HÌNH</div>{result.warnings.map(w=><p key={w}><ShieldAlert size={15}/>{w}</p>)}</section>
+          {result.recommended.plannedShortfall>0&&<p role="status" className="lab-error">Thiếu {fmt(result.recommended.plannedShortfall)} lượt trong ba ca.</p>}<details className="card panel method"><summary>Giới hạn mô hình</summary><div className="lab-limitations">{result.warnings.map(w=><p key={w}><ShieldAlert size={15}/>{w}</p>)}</div></details>
         </>}
       </div>
     </div>

@@ -29,7 +29,7 @@ export default function ForecastComparisonPanel(){
   }
   return <section className="card panel forecast-comparison" aria-label="So sánh mô hình dự báo">
     <div className="panel-head"><div><div className="micro">FORECAST MODEL EVALUATION</div><h2>So sánh phương pháp dự báo</h2>
-      <p className="muted">Ba mô hình cơ sở được đánh giá trên cùng các ngày kiểm chứng quá khứ. Chỉ sử dụng dữ liệu tổng hợp giả lập trước ngày mục tiêu.</p></div><BarChart3 size={21} className="muted"/></div>
+      <p className="muted">Rolling Backtesting · MAE / RMSE / MAPE / Bias</p></div><BarChart3 size={21} className="muted"/></div>
     <form className="forecast-compare-form" onSubmit={evaluate}>
       <label className="field">Ngày dự báo<input required type="date" value={date} onChange={e=>{setDate(e.target.value);setResult(null)}}/></label>
       <button className="primary" type="submit" disabled={loading}>{loading?'Đang so sánh…':'Chạy so sánh mô hình'} <CalendarDays size={15}/></button>
@@ -43,7 +43,7 @@ export default function ForecastComparisonPanel(){
         <tbody>{result.models.map(m=><tr key={m.model}><td><strong>{labels[m.model]}</strong></td><td>{fmt(m.mae)}</td><td>{fmt(m.rmse)}</td><td>{m.mape===null?'N/A':fmt(m.mape)+'%'}</td><td>{fmt(m.bias)}</td>
           <td>{m.model===result.preferredModel?<strong>Được chọn</strong>:'Tham chiếu'}</td></tr>)}</tbody></table></div>
       <p className="lab-caption">Dữ liệu dùng để học: {result.trainingDays} ngày; số ngày backtest: {result.evaluatedDays}. Biên độ trên không phải khoảng tin cậy dự báo đã hiệu chuẩn.</p>
-      <div className="lab-robust-notes">{result.warnings.map(w=><p key={w}><ShieldAlert size={14}/>{w}</p>)}</div>
+      <details className="method"><summary>Giới hạn mô hình</summary><div className="lab-robust-notes">{result.warnings.map(w=><p key={w}><ShieldAlert size={14}/>{w}</p>)}</div></details>
     </>}
   </section>;
 }

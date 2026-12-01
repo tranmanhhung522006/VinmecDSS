@@ -22,7 +22,7 @@ export default function ModelCatalog(){
   return <section className="card panel model-catalog">
     <div className="panel-head"><div><div className="micro">MODEL MANAGEMENT / GOVERNANCE</div>
       <h2>Danh mục mô hình DSS</h2>
-      <p className="muted">Hiển thị các thuật toán thực sự được triển khai, cách kiểm tra và những giới hạn của chúng.</p>
+      
     </div><button type="button" className="secondary" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/> Tải lại</button></div>
     {loading&&!data&&<p className="muted">Đang đọc metadata mô hình từ backend…</p>}
     {error&&<div role="alert" className="alert error">{error}</div>}
@@ -31,10 +31,10 @@ export default function ModelCatalog(){
       <div className="catalog-grid">{data.models.map(item=><article key={item.id} className="catalog-item">
         <div className="catalog-top"><span>{item.family}</span><small>v{item.version}</small></div>
         <h3>{item.name}</h3><div className="catalog-type">{item.type==='OPTIONAL_LLM'?'AI hỗ trợ diễn giải':item.type==='STATISTICAL_BASELINE'?'Mô hình dự báo cơ sở':'Mô hình tính toán xác định'}</div>
-        <dl><dt>Kiểm chứng</dt><dd>{item.qualityControl}</dd><dt>Giới hạn</dt><dd>{item.limitations}</dd></dl>
+        <details className="method"><summary>Kiểm chứng và giới hạn</summary><dl><dt>Kiểm chứng</dt><dd>{item.qualityControl}</dd><dt>Giới hạn</dt><dd>{item.limitations}</dd></dl></details>
         <div className="catalog-source"><BookOpen size={13}/><code>{item.implementation}</code></div>
       </article>)}</div>
-      <p className="tiny muted">Model Catalog mô tả các mô hình đang có trong source code; metadata không chứng minh mô hình đã được kiểm định lâm sàng.</p>
+      
     </>}
   </section>;
 }

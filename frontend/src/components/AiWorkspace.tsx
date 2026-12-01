@@ -46,14 +46,14 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
   return <div className="ai-workspace">
     <section className="ai-hero card"><div className="ai-hero-icon"><BrainCircuit size={28}/></div>
       <div className="ai-hero-content"><h2>Trợ lý phân tích</h2>
-        <p>Trao đổi về kịch bản, thử thay đổi nhu cầu và xem giải thích. Kết quả tính toán do DSS cung cấp.</p>
+        <p>Mô hình: LLM Advisory + DSS Engine</p>
         <div className="ai-hero-status"><span className={'dss-tag '+(visitor?'neutral':status?.configured?'good':'warn')}>
           {visitor?'Đang dùng bản xem thử (không gọi OpenAI)':status?.configured?'Đã cấu hình dịch vụ tư vấn':'Chưa cấu hình hoặc chưa xác nhận dịch vụ'}
         </span>{status?.configured&&<small>Hạn mức: {status.remaining}/{status.dailyLimit} lượt model đã ghi nhận trong ngày</small>}</div>
       </div>
     </section>
     
-    <section className="card panel ai-workstation-panel"><div className="panel-head"><div><div className="micro">PHÂN TÍCH KỊCH BẢN</div><h2>Trao đổi cùng AI theo dữ liệu DSS</h2><p className="muted">Chọn kịch bản và đặt câu hỏi.</p></div><Sparkles size={19}/></div>
+    <section className="card panel ai-workstation-panel"><div className="panel-head"><div><div className="micro">PHÂN TÍCH KỊCH BẢN</div><h2>Trao đổi cùng AI theo dữ liệu DSS</h2></div><Sparkles size={19}/></div>
       {scenarios.length>0&&!visitor&&<label className="field">Chọn kịch bản đã lưu
         <select value={selected&&scenarios.some(s=>s.id===selected.id)?selected.id:''} onChange={e=>onChoose(e.target.value)}>
           <option value="" disabled>— Chọn kịch bản —</option>
@@ -87,7 +87,7 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
           {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?'Đang phân tích…':visitor?'Xem giải thích không dùng AI':'Gửi câu hỏi đến AI'}</button>
           {messages.length>0&&<button type="button" className="secondary" disabled={busy} onClick={onClear}>Xóa hội thoại hiện tại</button>}
         </div>
-        <p className="tiny muted ai-safety"><ShieldCheck size={14}/> Mô phỏng trong hội thoại không thay đổi hồ sơ đã lưu. Chỉ Manager được phê duyệt.</p>
+        <p className="tiny muted ai-safety"><ShieldCheck size={14}/> Mô phỏng chưa lưu · Manager phê duyệt</p>
       </>}
     </section>
   </div>;

@@ -65,7 +65,7 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
     <div className="panel-head"><div>
       <div className="micro">HISTORICAL DATA MANAGEMENT</div>
       <h2>Dữ liệu lượt khám lịch sử</h2>
-      <p className="muted">Nguồn dữ liệu dự báo từ PostgreSQL. Nhập giả định kịch bản không làm thay đổi lịch sử.</p>
+      <p className="muted">Dữ liệu tổng hợp · PostgreSQL</p>
     </div><Database size={21} className="muted"/></div>
     <div className="visit-history-meta">
       <span><CalendarDays size={15}/>{data?fmt(data.totalDays)+' ngày đã lưu':loading?'Đang tải dữ liệu…':'—'}</span>
@@ -95,7 +95,7 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
     </form>:<p className="visit-history-readonly">Bạn có thể xem dữ liệu đầu vào dự báo. Để thêm hoặc sửa một ngày, đăng nhập Manager/Admin.</p>}
     {error&&<p className="lab-error" role="alert">{error}</p>}
     {notice&&<p className="study-notice" role="status">{notice}</p>}
-    <div className="visit-history-listhead"><div><strong>Bảng lượt khám theo ngày</strong><p className="muted">Mỗi dòng là tổng hai ca; mô hình dự báo sử dụng tổng lượt khám của ngày.</p></div>
+    <div className="visit-history-listhead"><div><strong>Bảng lượt khám theo ngày</strong></div>
       <input type="search" aria-label="Lọc ngày lịch sử" placeholder="Tìm ngày YYYY-MM-DD" value={search} onChange={e=>setSearch(e.target.value)}/></div>
     <div className="table-wrap visit-history-scroll">
       <table><thead><tr><th>Ngày</th><th>Ca sáng</th><th>Ca chiều</th><th>Tổng lượt khám</th>{canEdit&&<th>Thao tác</th>}</tr></thead>
@@ -108,6 +108,6 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
         <tbody>{changes.slice(0,25).map(change=><tr key={change.id}><td>{change.day.slice(0,10)}</td><td>{change.beforeMorning??'—'} / {change.beforeAfternoon??'—'}</td>
           <td>{change.afterMorning} / {change.afterAfternoon}</td><td>{change.actor.name}</td><td>{change.reason||'—'}</td></tr>)}</tbody></table></div>
     </details>}
-    <p className="lab-caption">Cập nhật lịch sử có thể thay đổi dự báo sau đó; kịch bản đã lưu không tự tính lại.</p>
+    <p className="lab-caption">Kịch bản đã lưu không tự tính lại.</p>
   </section>;
 }
