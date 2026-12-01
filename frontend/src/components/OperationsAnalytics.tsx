@@ -22,7 +22,7 @@ export function DemandPulse({daily,capacity}:{daily:DailyVisit[];capacity:number
   },[daily,capacity]);
   if(!metrics.count)return <div className="card panel pulse-panel"><h2>Demand monitoring</h2><p className="muted">No synthetic history is available yet.</p></div>;
   return <section className="card panel pulse-panel" aria-label="Operational demand indicators">
-    <div className="pulse-heading"><div><div className="micro">OPERATIONAL SIGNALS</div><h2>Demand monitoring</h2><p className="muted">Rolling 7-day view of the synthetic outpatient dataset</p></div><span className="pulse-chip"><CalendarDays size={14}/>Last {metrics.count} days</span></div>
+    <div className="pulse-heading"><div><div className="micro">OPERATIONAL SIGNALS</div><h2>Demand monitoring</h2><p className="muted">Descriptive Analytics · 7-day summary</p></div><span className="pulse-chip"><CalendarDays size={14}/>Last {metrics.count} days</span></div>
     <div className="pulse-grid">
       <div className="pulse-metric"><span>Daily average</span><strong>{format(Math.round(metrics.avg))}<small> visits</small></strong><div className="pulse-sub">Most recent 7 recorded days</div></div>
       <div className="pulse-metric"><span>Change vs prior week</span><strong className={metrics.change!==null&&metrics.change>0?'pulse-warn':''}>{metrics.change===null?'—':percent(metrics.change)}</strong><div className="pulse-sub">{metrics.change===null?'Insufficient prior-week data':<>{metrics.change>0?<ArrowUpRight size={13}/>:<ArrowDownRight size={13}/>} 7-day average comparison</>}</div></div>
@@ -51,7 +51,7 @@ export function ScenarioCapacityChart({alternatives,demand,recommendedDoctors}:{
 
 export function ForecastQualityCard({quality}:{quality:ForecastQuality|null}){
   return <section className="card panel quality-panel" aria-label="Forecast backtesting metrics">
-    <div className="panel-head"><div><div className="micro">MODEL VALIDATION</div><h2>Historical forecast accuracy</h2><p className="muted">Walk-forward validation on synthetic, held-out dates</p></div><BadgeCheck size={20} className="muted"/></div>
+    <div className="panel-head"><div><div className="micro">MODEL VALIDATION</div><h2>Historical forecast accuracy</h2><p className="muted">Rolling Backtesting · MAE / MAPE / RMSE</p></div><BadgeCheck size={20} className="muted"/></div>
     {!quality?<p className="muted">Loading model evaluation…</p>:quality.sampleCount===0?<p className="muted">{quality.message}</p>:<>
       <div className="quality-grid">
         <div><span>MAE</span><strong>{quality.mae?.toFixed(1)??'—'}</strong><small>visits</small></div>
