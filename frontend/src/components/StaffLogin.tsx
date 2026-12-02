@@ -1,5 +1,5 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {ArrowRight,AlertCircle,ClipboardCheck,CalendarDays,BarChart3,Settings,Monitor,Stethoscope,ChevronRight} from 'lucide-react';
+import {ArrowRight,AlertCircle,ClipboardCheck,CalendarDays,BarChart3,Settings,Monitor,ChevronRight} from 'lucide-react';
 import {ApiError,request,type StaffUser,type StaffRole} from '../lib/api';
 
 type Props={onLogin:(token:string,user:StaffUser)=>void;onBack:()=>void};
