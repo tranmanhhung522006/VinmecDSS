@@ -100,7 +100,7 @@ export function computePreview(facts:ScenarioFacts,intent:Intent):WhatIfPreview|
   let demand=facts.demand;
   if(intent.absoluteDemand!==null)demand=intent.absoluteDemand;
   else if(intent.demandChangePercent!==null)demand=computeDemand(facts.demand,intent.demandChangePercent);
-  if(intent.roomDelta!==null)next.rooms=Math.max(1,Math.min(30,a.rooms+intent.roomDelta));
+  if(intent.roomDelta!==null)next.rooms=Math.max(1,Math.min(100,a.rooms+intent.roomDelta));
   const doctors=intent.doctorDelta!==null?a.currentDoctors+intent.doctorDelta:null;
   if(!Number.isFinite(demand)||demand<0||demand>100000)throw new Error('What-if demand exceeds supported demonstration bounds');
   // Do not silently change the original staffing roster. A requested staff count is shown as a separate option.

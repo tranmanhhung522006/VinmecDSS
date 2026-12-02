@@ -8,17 +8,18 @@ export type Assumptions = {
   currentDoctors: number; availableDoctors: number; rooms: number;
   visitsPerDoctor: number; extraDoctorCost: number;
 };
+export const MAX_SCENARIO_RESOURCES=100;
 export function computeDemand(baseline: number, growthPercent: number): number {
   if (!Number.isFinite(baseline) || baseline < 0 || !Number.isFinite(growthPercent) || growthPercent < -100 || growthPercent > 300) throw new Error('Invalid demand assumptions');
   return Math.round(baseline * (1 + growthPercent / 100));
 }
 export function compareAlternatives(demand: number, assumptions: Assumptions): {alternatives: Alternative[]; recommended: Alternative | null; criteria: string} {
   const {currentDoctors,availableDoctors,rooms,visitsPerDoctor,extraDoctorCost} = assumptions;
-  if (![currentDoctors, availableDoctors, rooms, visitsPerDoctor, extraDoctorCost].every(Number.isFinite)
-     || currentDoctors < 1 || availableDoctors < currentDoctors || rooms < 1 || visitsPerDoctor < 1 || extraDoctorCost < 0 || demand < 0) {
+  if (![currentDoctors, availableDoctors, rooms, visitsPerDoctor, extraDoctorCost].every(Number.isSafeInteger)
+     || currentDoctors < 1 || availableDoctors < currentDoctors || availableDoctors > MAX_SCENARIO_RESOURCES || rooms < 1 || rooms > MAX_SCENARIO_RESOURCES || visitsPerDoctor < 1 || visitsPerDoctor > 200 || extraDoctorCost < 0 || extraDoctorCost > 100000000 || !Number.isFinite(demand) || demand < 0) {
     throw new Error('Invalid resource assumptions');
   }
-  const alternatives: Alternative[] = Array.from({length: 3},(_,i) => currentDoctors+i).map(doctors => {
+  const alternatives: Alternative[] = Array.from({length: Math.max(0,Math.min(availableDoctors,rooms)-currentDoctors+1)},(_,i) => currentDoctors+i).map(doctors => {
     const eligible = doctors <= availableDoctors && doctors <= rooms;
     const capacity = doctors*visitsPerDoctor;
     const gap = Math.max(0,demand-capacity);
@@ -35,8 +36,8 @@ export function compareAlternatives(demand: number, assumptions: Assumptions): {
       : `Demand covered; incremental staffing cost: ${addedCostVnd.toLocaleString('en-US')} VND`;
     return {doctors,capacity,gap,surplus,utilizationPercent:Math.round(demand/Math.max(1,capacity)*1000)/10,addedCostVnd,eligible,servesDemand,score,reason};
   });
-  const ranked = alternatives.filter(a=>a.eligible).sort((a,b)=>Number(b.servesDemand)-Number(a.servesDemand) || b.score-a.score || a.addedCostVnd-b.addedCostVnd);
-  return {alternatives,recommended:ranked[0] ?? null,criteria:'Hard constraints: doctor availability and clinic rooms. Prefer demand-covered alternatives, then score = 100 − 350 × gap/demand − 10 × extra doctors − 10 × surplus/demand.'};
+  const ranked = alternatives.filter(a=>a.eligible).sort((a,b)=>Number(b.servesDemand)-Number(a.servesDemand) || a.gap-b.gap || b.score-a.score || a.addedCostVnd-b.addedCostVnd);
+  return {alternatives,recommended:ranked[0] ?? null,criteria:'Evaluate every integer staffing level from current doctors to min(available doctors, rooms). Prefer demand coverage, then smallest shortfall, then score = 100 − 350 × gap/demand − 10 × extra doctors − 10 × surplus/demand.'};
 }
 type DailyVisits = {day:Date;visits:number};
 type ForecastResult = {predictedVisits:number;trainingDays:number;model:string;explanation:string};

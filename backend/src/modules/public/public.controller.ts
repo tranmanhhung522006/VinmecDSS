@@ -62,7 +62,8 @@ export class PublicController {
   @Post('evaluate') async evaluate(@Body() input:ScenarioDto){
     const d=await this.department();parseDate(input.targetDay);
     const demand=computeDemand(input.baselineDemand,input.growthPercent);
-    const assumptions={currentDoctors:d.activeDoctors,availableDoctors:d.availableDoctors,rooms:d.rooms,visitsPerDoctor:d.visitsPerDoctor,extraDoctorCost:d.extraDoctorCost};
+    const assumptions={currentDoctors:input.currentDoctors??d.activeDoctors,availableDoctors:input.availableDoctors??d.availableDoctors,rooms:input.rooms??d.rooms,visitsPerDoctor:input.visitsPerDoctor??d.visitsPerDoctor,extraDoctorCost:input.extraDoctorCost??d.extraDoctorCost};
+    if(assumptions.currentDoctors>assumptions.availableDoctors||assumptions.currentDoctors>assumptions.rooms)throw new BadRequestException('Current staffing must not exceed available doctors or rooms.');
     const result=compareAlternatives(demand,assumptions);
     return {id:'public-preview',title:input.title,targetDay:input.targetDay,baselineDemand:input.baselineDemand,growthPercent:input.growthPercent,demand,assumptions,alternatives:result.alternatives,
       recommendation:{recommended:result.recommended,criteria:result.criteria},decision:null,createdAt:new Date().toISOString(),synthetic:true,persisted:false};

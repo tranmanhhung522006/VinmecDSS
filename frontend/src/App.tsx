@@ -68,6 +68,10 @@ export default function App(){
   const filteredScenarios=scenarios.filter(s=>(historyStatus==='ALL'||(s.decision?.action||'PENDING')===historyStatus)
     && (s.title+' '+s.targetDay+' '+(s.author?.name||'')).toLocaleLowerCase().includes(historySearch.trim().toLocaleLowerCase()));
   const [title,setTitle]=useState('Outpatient demand growth scenario'),[targetDay,setTargetDay]=useState(()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}),[baseline,setBaseline]=useState(200),[growth,setGrowth]=useState(30),[rationale,setRationale]=useState('Reviewed the capacity constraints and incremental staffing cost.'),[selectedDoctors,setSelectedDoctors]=useState<number>(9),[question,setQuestion]=useState('What are the risks, trade-offs and checks before approval?');
+  const [resourceOverride,setResourceOverride]=useState<Scenario['assumptions']|null>(null);
+  const resources:Scenario['assumptions']=resourceOverride??{currentDoctors:summary?.department.activeDoctors??8,availableDoctors:summary?.department.availableDoctors??10,rooms:summary?.department.rooms??10,visitsPerDoctor:summary?.department.visitsPerDoctor??30,extraDoctorCost:summary?.department.extraDoctorCost??900000};
+  const resourceFields:Array<{key:keyof Scenario['assumptions'];label:string;min:number;max:number}>=[{key:'currentDoctors',label:'Current doctors',min:1,max:100},{key:'availableDoctors',label:'Available doctors',min:1,max:100},{key:'rooms',label:'Available clinic rooms',min:1,max:100},{key:'visitsPerDoctor',label:'Visits / doctor / day',min:1,max:200},{key:'extraDoctorCost',label:'Cost per additional doctor (VND)',min:0,max:100000000}];
+  const resourceValid=resourceFields.every(({key,min,max})=>Number.isInteger(resources[key])&&resources[key]>=min&&resources[key]<=max)&&resources.currentDoctors<=Math.min(resources.availableDoctors,resources.rooms);
   const [demandSource,setDemandSource]=useState<'history'|'manual'>('history');
   const [forecastLoading,setForecastLoading]=useState(false),[forecastError,setForecastError]=useState('');
   const [historyVersion,setHistoryVersion]=useState(0);
@@ -81,12 +85,12 @@ export default function App(){
   const forecastReady=demandSource==='manual'||(!forecastLoading&&!forecastError&&forecast?.targetDay===targetDay);
   const effectiveBaseline=demandSource==='manual'?baseline:forecast?.targetDay===targetDay?forecast.predictedVisits:0;
   const projectedDemand=Math.round(effectiveBaseline*(1+growth/100));
-  const makeKey=(name:string,day:string,source:'history'|'manual',base:number,change:number)=>JSON.stringify([name.trim(),day,source,base,change,source==='history'?historyVersion:0]);
-  const inputKey=makeKey(title,targetDay,demandSource,effectiveBaseline,growth);
+  const makeKey=(name:string,day:string,source:'history'|'manual',base:number,change:number,staffing:Scenario['assumptions'])=>JSON.stringify([name.trim(),day,source,base,change,source==='history'?historyVersion:0,...resourceFields.map(({key})=>staffing[key])]);
+  const inputKey=makeKey(title,targetDay,demandSource,effectiveBaseline,growth,resources);
   const resultStale=!!selected&&resultKey!==null&&(resultKey!==inputKey||!forecastReady);
-  const canAnalyze=!!targetDay&&!!title.trim()&&forecastReady&&Number.isInteger(effectiveBaseline)&&effectiveBaseline>=0&&effectiveBaseline<=100000;
+  const canAnalyze=!!targetDay&&!!title.trim()&&forecastReady&&Number.isInteger(effectiveBaseline)&&effectiveBaseline>=0&&effectiveBaseline<=100000&&resourceValid;
   const canSave=!!selected&&isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&!resultStale&&canAnalyze;
-  function resetPrivateState(){setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
+  function resetPrivateState(){setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
   // Direct account switch: one click always displays the login screen.
   function revokeActiveSession(){
     // Revoke on the server, but never trap the user in a broken session if offline.
@@ -155,7 +159,7 @@ export default function App(){
   async function runScenario(e:FormEvent){
     e.preventDefault();if(busy||!canAnalyze)return;
     const key=inputKey;
-    const payload={title:title.trim(),targetDay,baselineDemand:effectiveBaseline,growthPercent:growth};
+    const payload={title:title.trim(),targetDay,baselineDemand:effectiveBaseline,growthPercent:growth,...resources};
     await doAction(async expected=>{
       const s=await request<Scenario>('/public/evaluate','POST',payload);
       if(expected!==revision.current)return;
@@ -165,7 +169,7 @@ export default function App(){
   async function saveScenario(){
     if(busy||!canSave||!selected)return;
     const preview=selected,key=inputKey;
-    const payload={title:preview.title,targetDay:preview.targetDay.slice(0,10),baselineDemand:preview.baselineDemand,growthPercent:preview.growthPercent};
+    const payload={title:preview.title,targetDay:preview.targetDay.slice(0,10),baselineDemand:preview.baselineDemand,growthPercent:preview.growthPercent,...preview.assumptions};
     await doAction(async expected=>{
       const saved=await request<Scenario>('/scenarios','POST',payload,token);
       if(expected!==revision.current)return;
@@ -175,15 +179,15 @@ export default function App(){
       await refresh(token,expected);
     });
   }
-  async function selectScenario(s:Scenario){await doAction(async expected=>{const result=await request<Scenario>('/scenarios/'+s.id,'GET',undefined,token);if(expected!==revision.current)return;setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent));setTab('scenario')});}
+  async function selectScenario(s:Scenario){await doAction(async expected=>{const result=await request<Scenario>('/scenarios/'+s.id,'GET',undefined,token);if(expected!==revision.current)return;setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));setTab('scenario')});}
   async function selectScenarioForAi(id:string){
     const found=scenarios.find(s=>s.id===id);
     if(!found)return;
     await doAction(async expected=>{
       const result=await request<Scenario>('/scenarios/'+encodeURIComponent(id),'GET',undefined,token);
       if(expected!==revision.current)return;
-      setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);
-      showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent));
+      setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);
+      showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));
       setTab('ai');
     });
   }
@@ -308,17 +312,19 @@ export default function App(){
         </div>:<label className="field fullfield">Baseline visits<input type="number" min={0} max={100000} step={1} required value={Number.isFinite(baseline)?baseline:''} onChange={e=>setBaseline(e.target.value===''?NaN:Number(e.target.value))}/></label>}
         <div className="fullfield micro">3 · WHAT-IF ADJUSTMENT</div>
         <label className="field fullfield">Demand change <span className="range-value">{growth>0?'+':''}{growth}%</span><input type="range" min={-50} max={100} step={1} value={growth} onChange={e=>setGrowth(Number(e.target.value))}/><div className="range-hints"><span>-50%</span><span>+100%</span></div></label>
+        <details className="fullfield resource-config" open><summary>4 · Resource configuration <span>{Math.min(resources.availableDoctors,resources.rooms)} doctors max</span></summary><div className="field-grid resource-fields">{resourceFields.map(({key,label,min,max})=><label key={key} className="field">{label}<input type="number" min={min} max={max} step={1} required value={Number.isFinite(resources[key])?resources[key]:''} onChange={e=>setResourceOverride({...resources,[key]:e.target.value===''?NaN:Number(e.target.value)})}/></label>)}<button type="button" className="secondary" onClick={()=>setResourceOverride(null)}>Reset resources</button></div></details>
+        {!resourceValid&&<p className="fullfield alert error" role="status">Enter valid resources. Current doctors cannot exceed available doctors or rooms.</p>}
       </div>
       <div className="estimate"><span>Projected demand</span><strong>{forecastReady&&Number.isFinite(projectedDemand)?projectedDemand+' visits':'—'}</strong></div>
       {forecastReady&&Number.isFinite(projectedDemand)&&<p className="tiny muted">{effectiveBaseline} baseline visits {growth>=0?'+':'−'} {Math.abs(projectedDemand-effectiveBaseline)} adjusted visits.</p>}
       <button type="submit" className="primary" disabled={busy||!canAnalyze}>{busy?<Loader2 size={16} className="spin"/>:null} Analyze options <ArrowRight size={16}/></button>
       
     </fieldset>
-  </form><article className="card panel assumptions"><h2>Staffing & Clinic Rooms</h2><div className="definition"><span>Current doctors</span><strong>{summary?.department.activeDoctors||'—'}</strong></div><div className="definition"><span>Available doctors</span><strong>{summary?.department.availableDoctors||'—'}</strong></div><div className="definition"><span>Available rooms</span><strong>{summary?.department.rooms||'—'}</strong></div><div className="definition"><span>Visits / doctor / day</span><strong>{summary?.department.visitsPerDoctor||'—'}</strong></div><div className="definition"><span>Cost per additional doctor</span><strong>{summary?money(summary.department.extraDoctorCost):'—'}</strong></div></article></div>
+  </form></div>
   <div className="right-stack">{selected?<><article className="card panel analysis" key={selected.id+selected.createdAt}><div className="panel-head"><div><div className="micro">RESULTS & RECOMMENDATION</div><h2>{selected.title}</h2><p className="muted">Demand {selected.demand} visits · {selected.targetDay.slice(0,10)}</p></div><Pill kind={selected.decision?.action==='APPROVED'?'good':selected.decision?.action==='REJECTED'?'bad':'neutral'}>{resultStale?'RECALCULATE':isPreview?'UNSAVED':selected.decision?.action==='APPROVED'?'APPROVED':selected.decision?.action==='REJECTED'?'REJECTED':'PENDING'}</Pill></div>
   {resultStale&&<p className="alert error" role="status">Inputs changed. Recalculate to refresh the results.</p>}
   <div className="recommendation"><ShieldCheck size={19}/><div><strong>{selected.recommendation.recommended?selected.recommendation.recommended.doctors===selected.assumptions.currentDoctors?'Retain '+selected.assumptions.currentDoctors+' doctors':'Recommended '+selected.recommendation.recommended.doctors+' doctors':'No feasible option'}</strong><p>{selected.recommendation.recommended?selected.recommendation.recommended.gap?'Shortfall: '+selected.recommendation.recommended.gap+' visits under current assumptions.':'Demand covered; spare capacity: '+selected.recommendation.recommended.surplus+' visits; additional cost '+money(selected.recommendation.recommended.addedCostVnd)+'.':'Review staffing and room limits.'}</p></div></div>
-  <div className="table-wrap"><table><thead><tr><th>Doctors</th><th>Capacity</th><th>Shortfall</th><th>Added cost</th><th>Status</th></tr></thead><tbody>{selected.alternatives.map(a=><tr key={a.doctors} className={a.doctors===selected.recommendation.recommended?.doctors?'highlight-row':''}><td><strong>{a.doctors}</strong>{a.doctors===selected.recommendation.recommended?.doctors&&<span className="subcell">Recommended</span>}</td><td>{a.capacity}</td><td className={a.gap?'red':'green'}>{a.gap}</td><td>{money(a.addedCostVnd)}</td><td><Pill kind={!a.eligible?'bad':a.servesDemand?'good':'neutral'}>{!a.eligible?'Infeasible':a.servesDemand?'Demand covered':'Capacity shortfall'}</Pill></td></tr>)}</tbody></table></div><ScenarioCapacityChart alternatives={selected.alternatives} demand={selected.demand} recommendedDoctors={selected.recommendation.recommended?.doctors??null}/><details className="method"><summary>Model: Weighted Scoring</summary><p>{selected.recommendation.criteria}</p></details><div className="button-row">{isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&<button className="primary" type="button" disabled={busy||!canSave} onClick={()=>void saveScenario()}><ClipboardCheck size={15}/> Save scenario</button>}<button className="secondary" type="button" disabled={busy||resultStale} onClick={downloadReport}><FileText size={15}/> Export JSON</button></div>
+  <div className="scenario-options-header"><strong>Staffing alternatives</strong><span>{selected.alternatives.length} evaluated</span></div><div className="table-wrap scenario-options"><table><thead><tr><th>Doctors</th><th>Capacity</th><th>Shortfall</th><th>Added cost</th><th>Status</th></tr></thead><tbody>{selected.alternatives.map(a=><tr key={a.doctors} className={a.doctors===selected.recommendation.recommended?.doctors?'highlight-row':''}><td><strong>{a.doctors}</strong>{a.doctors===selected.recommendation.recommended?.doctors&&<span className="subcell">Recommended</span>}</td><td>{a.capacity}</td><td className={a.gap?'red':'green'}>{a.gap}</td><td>{money(a.addedCostVnd)}</td><td><Pill kind={!a.eligible?'bad':a.servesDemand?'good':'neutral'}>{!a.eligible?'Infeasible':a.servesDemand?'Demand covered':'Capacity shortfall'}</Pill></td></tr>)}</tbody></table></div><ScenarioCapacityChart alternatives={selected.alternatives} demand={selected.demand} recommendedDoctors={selected.recommendation.recommended?.doctors??null}/><details className="method"><summary>Model: Weighted Scoring</summary><p>{selected.recommendation.criteria}</p></details><div className="button-row">{isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&<button className="primary" type="button" disabled={busy||!canSave} onClick={()=>void saveScenario()}><ClipboardCheck size={15}/> Save scenario</button>}<button className="secondary" type="button" disabled={busy||resultStale} onClick={downloadReport}><FileText size={15}/> Export JSON</button></div>
   {isPreview&&<p className="tiny muted">{isVisitor?'Public preview · Sign in to save.':session.user.role==='ADMIN'?'Admin can preview only; saving and approval are restricted.':'Save for review; results are recalculated on save.'}</p>}
   {reportOpen&&<small className="muted">{isPreview?'Unsaved preview exported.':'Saved scenario exported.'}</small>}</article>
   {!isPreview&&!resultStale&&<article className="card panel"><h2>Management Decision</h2>{selected.decision?<div className="decision-record"><Pill kind={selected.decision.action==='APPROVED'?'good':'bad'}>{selected.decision.action}</Pill><p>{selected.decision.rationale}</p><small>Recorded by {selected.decision.actor?.name||'Manager'} · {new Date(selected.decision.createdAt).toLocaleString()}</small></div>:<><p className="muted">{isVisitor?'Preview only. Sign in as Manager to save and approve.':'Manager or Demo can approve or reject once.'}</p><label className="field">Option for approval<select value={selectedDoctors} onChange={e=>setSelectedDoctors(Number(e.target.value))}>{selected.alternatives.filter(a=>a.eligible).map(a=><option key={a.doctors} value={a.doctors}>{a.doctors} doctors · {a.capacity} visits</option>)}</select></label><label className="field">Decision rationale<textarea value={rationale} maxLength={500} minLength={10} rows={3} onChange={e=>setRationale(e.target.value)}/></label><div className="button-row"><button className="secondary danger" type="button" onClick={()=>decide('REJECTED')} disabled={busy||!canApprove}>Reject</button><button className="primary" onClick={()=>decide('APPROVED')} disabled={busy||!canApprove||!selected.alternatives.some(a=>a.eligible)}>Approve option</button></div></>}</article>}
