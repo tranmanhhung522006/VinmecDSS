@@ -28,7 +28,7 @@ const reasonText:Record<string,string>={
 const vn=(n:number)=>new Intl.NumberFormat('vi-VN').format(n);
 function Preview({data}:{data:AiPreview}){
   return <div className="ai-simulation" aria-label="Kết quả mô phỏng lại từ DSS">
-    <div className="ai-simulation-head"><Calculator size={17}/><div><strong>Kết quả What-if do DSS tính lại</strong><small>Chỉ xem thử · chưa lưu kịch bản · không phê duyệt</small></div></div>
+    <div className="ai-simulation-head"><Calculator size={17}/><div><strong>Kết quả What-if do DSS tính lại</strong><small>What-if Analysis · Chưa lưu</small></div></div>
     <div className="ai-simulation-metrics">
       <div><span>Nhu cầu gốc</span><strong>{vn(data.originalDemand)} lượt</strong></div>
       <div><span>Nhu cầu mới</span><strong>{vn(data.projectedDemand)} lượt</strong></div>
@@ -53,7 +53,7 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
       </div>
     </section>
     
-    <section className="card panel ai-workstation-panel"><div className="panel-head"><div><div className="micro">PHÂN TÍCH KỊCH BẢN</div><h2>Trao đổi cùng AI theo dữ liệu DSS</h2></div><Sparkles size={19}/></div>
+    <section className="card panel ai-workstation-panel"><div className="panel-head"><div><div className="micro">PHÂN TÍCH KỊCH BẢN</div><h2>Hội thoại</h2></div><Sparkles size={19}/></div>
       {scenarios.length>0&&!visitor&&<label className="field">Chọn kịch bản đã lưu
         <select value={selected&&scenarios.some(s=>s.id===selected.id)?selected.id:''} onChange={e=>onChoose(e.target.value)}>
           <option value="" disabled>— Chọn kịch bản —</option>
@@ -61,13 +61,13 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
         </select></label>}
       {selected?<div className="ai-current-case">
         <div><small>KỊCH BẢN HIỆN TẠI</small><strong>{selected.title}</strong><span>{selected.targetDay.slice(0,10)}</span></div>
-        <div><small>NHU CẦU GỐC</small><strong>{vn(selected.demand)} lượt</strong><span>Do DSS tính toán</span></div>
+        <div><small>NHU CẦU GỐC</small><strong>{vn(selected.demand)} lượt</strong></div>
         <div><small>PHƯƠNG ÁN HIỆN TẠI</small><strong>{chosen?chosen.doctors+' bác sĩ':'Không hợp lệ'}</strong><span>{chosen?'Công suất '+vn(chosen.capacity)+' lượt':'Xem lại nguồn lực'}</span></div>
       </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>Chưa có kịch bản để phân tích.</strong><p>Tạo và lưu kịch bản (nếu đã đăng nhập) để bắt đầu.</p></div><button type="button" className="primary" onClick={onScenario}>Tạo kịch bản <ArrowRight size={15}/></button></div>}
       {visitor&&<div className="ai-guest-note"><UserRound size={17}/><span>Khách dùng giải thích theo quy tắc. Đăng nhập để sử dụng dịch vụ AI.</span><button type="button" className="secondary" onClick={onLogin}>Đăng nhập</button></div>}
       {selected&&<>
         <div className="ai-conversation" aria-live="polite" aria-label="Hội thoại phân tích AI">
-          {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>Hãy đặt câu hỏi đầu tiên. Ví dụ: “Nếu lượt khám tăng thêm 20%, phương án 9 bác sĩ có còn phù hợp?”</p></div>}
+          {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>Chưa có hội thoại</p></div>}
           {messages.map(m=><article className={'ai-chat-bubble '+(m.role==='user'?'from-user':'from-assistant')} key={m.id}>
             <div className="ai-chat-name">{m.role==='user'?'Bạn':m.response?.source==='OPENAI'?'OpenAI Operations Advisor':'DSS Advisor · giải thích dự phòng'}</div>
             <div className="ai-chat-text">{m.text.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}</div>
