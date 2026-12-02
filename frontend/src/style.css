@@ -548,9 +548,86 @@
 .v05 .vinmec-brand{display:flex;flex-direction:column;align-items:center;gap:10px;margin:0 0 22px;padding:10px 6px 18px;border-bottom:1px solid #e1e8ee;min-height:130px}
 .v05 .vinmec-brand img{display:block;width:146px;height:auto;object-fit:contain}.v05 .vinmec-brand>span{text-align:center;display:block;color:#23465f}.v05 .vinmec-brand strong{font-size:13px;color:#23465f}.v05 .vinmec-brand small{color:#60798c;font-size:11px;display:block;margin-top:3px}
 .v05 .side-label{color:#52677b;font-size:10px;letter-spacing:.65px;margin:0 10px 9px}.v05 .nav-item{color:#344e62;min-height:42px;border-radius:5px;font-size:13px;text-align:left;background:transparent}.v05 .nav-item:hover{background:#edf4f9;color:#126da6}.v05 .nav-item.active{background:#e6f1fa;color:#075b90;box-shadow:inset 3px 0 #126da6;font-weight:650}.v05 .sidebar button:focus-visible{outline-color:#126da6}
-.v05 .side-dataset{background:#f5f7fa;border:1px solid #dce5eb;color:#566c7c;border-radius:5px;padding:10px}.v05 .side-dataset strong{color:#435d70}.v05 .side-account{border-top:1px solid #d8e2eb;color:#344e62}.v05 .side-account-info strong,.v05 .side-account-info small{color:#344e62;overflow-wrap:anywhere}.v05 .side-account .avatar{background:#e8f1f8;color:#126da6}.v05 .account-action,.v05 .public-action{background:#fff;color:#126da6;border:1px solid #d8e2eb;border-radius:5px}.v05 .account-action:hover,.v05 .public-action:hover{background:#edf4f9;color:#095682}
+.v05 .side-dataset{background:#f5f7fa;border:1px solid #dce5eb;color:#566c7c;border-radius:5px;padding:10px}.v05 .side-dataset strong{color:#435d70}.v05 .side-account{background:#fff;border:1px solid #d8e2eb;color:#344e62}.v05 .side-account-info strong,.v05 .side-account-info small{color:#344e62;overflow-wrap:anywhere}.v05 .side-account .avatar{background:#e8f1f8;color:#126da6}.v05 .account-action,.v05 .public-action{background:#fff;color:#126da6;border:1px solid #d8e2eb;border-radius:5px}.v05 .account-action:hover,.v05 .public-action:hover{background:#edf4f9;color:#095682}
 .v05 .topbar{box-shadow:none;background:#fff;min-height:58px}.v05 .main{max-width:1680px;padding:24px clamp(16px,2vw,32px) 40px;animation:none}.v05 .page-head{margin-bottom:18px}.v05 .page-head h1{font-size:clamp(24px,2.2vw,30px);margin:0}.v05 .page-head .pill{margin-top:4px}.v05 .card{border:1px solid var(--line);box-shadow:none;border-radius:8px}.v05 .panel{padding:20px}.v05 .panel h2{font-size:17px;font-weight:650;letter-spacing:0}.v05 .panel-head{margin-bottom:14px}.v05 .micro,.v05 .eyebrow{font-size:10px;letter-spacing:.45px;color:#60758a}.v05 .model-note,.v05 .lab-intro p,.v05 .panel-head p{font-size:12px;color:#52677b;margin:5px 0 0;line-height:1.45}.v05 .primary{background:#126da6;border-radius:6px}.v05 .primary:hover:not(:disabled){background:#095682;box-shadow:none}.v05 .secondary{border-radius:6px;color:#215879;border-color:#c8d7e3}.v05 .secondary:hover:not(:disabled){background:#eef5fa}.v05 .field{color:#354d60;font-size:13px}.v05 .field input:not([type=range]),.v05 .field select,.v05 .field textarea{background:#fff;border-color:#c6d5e0;border-radius:6px;min-height:42px;font-size:14px}.v05 .field :is(input,select,textarea):focus{border-color:#126da6;box-shadow:0 0 0 2px #126da619}.v05 .field input[type=range]{accent-color:#126da6}.v05 .estimate,.v05 .lab-preview,.v05 .forecast-result{background:#edf5fb;border-color:#cfe1ef;border-radius:6px}.v05 .forecast-result>div>strong{color:#126da6}.v05 .table-wrap,.v05 .lab-table-scroll{border-radius:6px;border-color:#d8e2eb}.v05 th{background:#eaf0f5;color:#344e62;font-size:12px;padding:12px}.v05 td{font-size:13px;padding:12px;line-height:1.5}.v05 tbody tr:nth-child(even):not(.highlight-row){background:#fafbfd}.v05 .highlight-row{background:#eaf5ef}.v05 .ops-metric>strong,.v05 .lab-metrics strong{color:#174969}.v05 .lab-metrics .lab-alert-number{color:#a33c30}.v05 .guided-step{border-radius:6px;box-shadow:none;min-height:0;padding:12px}.v05 .guided-step:hover{box-shadow:none}.v05 .guided-workflow .panel-head{margin-bottom:10px}.v05 .guided-action{font-size:11px}.v05 .lab-intro{padding:16px 20px}.v05 .lab-intro h2{font-size:19px}.v05 .lab-icon{background:#e9f2f9;color:#126da6}.v05 .lab-empty{min-height:210px}.v05 .lab-empty h2{font-size:16px}.v05 .analysis,.v05 .lab-results>.card,.v05 .lab-metrics>.card,.v05 .study-item,.v05 .insight,.v05 .ai-chat-bubble,.v05 .alert,.v05 .advisor-body{animation:none}.v05 .ai-hero{background:#fff;border:1px solid #d8e2eb;border-radius:8px;color:#203247;box-shadow:none}.v05 .ai-hero h2,.v05 .ai-hero p{color:#203247}.v05 .ai-hero-status{color:#52677b}.v05 .method summary{color:#126da6}.v05 .visit-history-scroll{max-height:440px}.v05 .visit-history-scroll td,.v05 .visit-history-scroll th{font-size:12px}.v05 .study-item{border-radius:7px}.v05 footer{font-size:11px;line-height:1.5;text-align:center;color:#52677b}
 .role-login{background:#f4f7fa;animation:none}.role-login .login-left{background:#fff;color:#203247;border-right:1px solid #d8e2eb}.role-login .login-left h1{color:#174969;letter-spacing:-.5px}.role-login .login-left p,.role-login .login-left .eyebrow,.role-login .login-left .tiny{color:#52677b}.login-logo{width:220px;max-width:100%}.login-logo img{width:100%;height:auto;display:block}.role-login .role-picker{box-shadow:none;border-color:#d8e2eb;border-radius:8px;max-width:480px;padding:24px}.role-picker-brand{font-size:13px;color:#52677b;margin-bottom:8px}.role-picker h2{font-size:25px;color:#203247}.role-choice{border-radius:6px;min-height:61px;border-color:#d8e2eb}.role-choice-icon{background:#edf4fa;color:#126da6}.role-choice:hover:not(:disabled){background:#f0f6fb;border-color:#126da6}.role-choice.demo-choice{border-color:#126da6;background:#eef5fb;border-left:3px solid #c18b2a}.role-choice.demo-choice .role-choice-icon{background:#126da6}.role-login .login-box .primary{background:#126da6}.role-login .login-box .secondary{border-color:#c8d7e3;color:#215879}
 @media(min-width:1181px){.v05 .two-col{grid-template-columns:minmax(330px,.95fr) minmax(0,1.4fr)}.v05 .lab-grid{grid-template-columns:minmax(340px,.9fr) minmax(0,1.4fr)}}
 @media(max-width:1120px) and (min-width:721px){.v05 .sidebar{width:220px}.v05 .vinmec-brand img{width:130px}}
 @media(max-width:720px){.v05 .sidebar{width:min(280px,85vw)}.v05 .panel{padding:15px}.v05 .main{padding:16px 12px 32px}.v05 .vinmec-brand>span{display:block}.role-login .login-left{display:flex;min-height:0;padding:18px;gap:8px;border-right:0;border-bottom:1px solid #d8e2eb}.role-login .login-left h1{font-size:20px;margin:0}.role-login .login-left p{margin:5px 0;font-size:12px}.role-login .login-left .eyebrow{display:none}.login-logo{width:110px}.role-login .role-picker{padding:18px}.v05 .field input:not([type=range]),.v05 .field select,.v05 .field textarea{font-size:16px}}
+
+/* Alignment and contrast corrections for role entry and sidebar.
+   Keep login content within a single centered composition; all sidebar surfaces
+   use explicit light backgrounds to avoid legacy dark theme inheritance. */
+.login-layout.role-login{
+  min-height:100vh;min-height:100dvh;
+  grid-template-columns:minmax(0,450px) minmax(0,460px);
+  justify-content:center;align-content:center;align-items:center;
+  gap:clamp(36px,5vw,86px);padding:clamp(24px,4vw,64px);
+  background:#f5f8fb;
+}
+.role-login .login-left{
+  min-width:0;min-height:0;background:transparent;border:0;
+  padding:0;display:flex;flex-direction:column;justify-content:center;gap:28px;
+}
+.role-login .login-identity{display:flex;flex-direction:column;align-items:flex-start;gap:26px;min-width:0}
+.role-login .login-logo{width:184px;max-width:65%;margin:0}
+.role-login .login-logo img{display:block;width:100%;height:auto;object-fit:contain}
+.role-login .login-hero{min-width:0;max-width:450px}
+.role-login .login-hero .eyebrow{display:block;color:#38576e;margin:0 0 12px;font-size:11px;letter-spacing:.065em;line-height:1.5}
+.role-login .login-hero h1{font-size:clamp(32px,3.3vw,48px);line-height:1.12;letter-spacing:-.025em;color:#174969;margin:0 0 12px;max-width:100%;overflow-wrap:break-word}
+.role-login .login-hero p{font-size:15px;line-height:1.6;color:#3e566b;margin:0}
+.role-login .login-footnote{font-size:11px;line-height:1.65;color:#52677b;max-width:400px;border-top:1px solid #d8e2eb;padding-top:16px}
+.role-login .login-right{min-width:0;display:flex;justify-content:center;align-items:center;padding:0}
+.role-login .login-box.role-picker{width:100%;max-width:460px;margin:0;padding:26px;border-radius:10px;border:1px solid #d2dfe9;background:#fff;box-shadow:none}
+.role-login .role-picker-brand{font-size:12px;color:#435c71;font-weight:600;margin:0 0 8px}
+.role-login .role-picker h2{font-size:25px;line-height:1.25;margin:0 0 18px;color:#203247}
+.role-login .role-picker-list{gap:9px;margin-bottom:14px}
+.role-login .role-choice{min-height:62px;padding:12px;gap:12px;border-color:#cedce7;background:#fff;color:#203247;text-align:left}
+.role-login .role-choice:hover:not(:disabled){background:#eef5fb;border-color:#126da6}
+.role-login .role-choice-text strong{font-size:14px;line-height:1.35;color:#203247}
+.role-login .role-choice-text small{font-size:12px;line-height:1.45;color:#435c71}
+.role-login .role-choice.demo-choice{background:#edf5fc;border:1px solid #126da6;border-left:3px solid #b48122;margin-top:3px}
+.role-login .role-choice>svg{flex-shrink:0;color:#315c76}
+.role-login .role-secure-login{color:#435c71;margin:12px 0}
+.role-login .role-picker .login-hint{font-size:11px;line-height:1.5;color:#52677b;margin-top:12px}
+.v05 .sidebar .side-account{
+  flex-shrink:0;background:#f3f7fa;border:1px solid #d4e0e9;
+  color:#253e52;border-radius:7px;padding:12px 10px;margin:0 3px;
+}
+.v05 .sidebar .side-account-info{display:flex;align-items:flex-start;gap:9px;margin:0 0 12px}
+.v05 .sidebar .side-account-info>div{flex:1;min-width:0;overflow:visible}
+.v05 .sidebar .side-account-info strong{font-size:13px;line-height:1.4;color:#203247;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.v05 .sidebar .side-account-info small{font-size:11px;line-height:1.4;color:#435c71;margin-top:4px;overflow-wrap:anywhere}
+.v05 .sidebar .side-account-info .side-email{font-size:10px;color:#435c71;word-break:normal;overflow-wrap:anywhere}
+.v05 .sidebar .side-account-info .avatar{background:#e2edf7;color:#095682;width:34px;height:34px;flex-shrink:0}
+.v05 .sidebar .account-action,.v05 .sidebar .public-action{
+  width:100%;background:#fff;border:1px solid #c8d9e7;
+  color:#095682;border-radius:5px;font-size:12px;line-height:1.4;min-height:36px;padding:8px 10px;
+}
+.v05 .sidebar .account-action{display:flex;align-items:center;gap:8px;text-align:left}
+.v05 .sidebar .account-action span{flex:1;min-width:0}
+.v05 .sidebar .account-action svg{flex-shrink:0}
+.v05 .sidebar .account-action:hover,.v05 .sidebar .public-action:hover{background:#e5f0f9;color:#084c78;border-color:#a4c3d9}
+.v05 .sidebar .side-dataset{display:flex;align-items:center;background:#fff;border-color:#d8e2eb;color:#435c71;padding:8px 10px;margin:12px 3px 8px}
+.v05 .sidebar .side-dataset strong{color:#435c71;font-size:11px}
+.v05 .sidebar .side-label{display:block;color:#435c71}
+.v05 .sidebar .nav-item{justify-content:flex-start}
+.v05 .sidebar .nav-item span{display:block}
+.v05 .sidebar .vinmec-brand>span{display:block}
+@media(max-width:900px){
+ .login-layout.role-login{grid-template-columns:minmax(0,460px);gap:22px;padding:28px 18px;align-content:start}
+ .role-login .login-left{gap:12px;text-align:center;align-items:center}
+ .role-login .login-identity{align-items:center;gap:12px}
+ .role-login .login-logo{width:120px}
+ .role-login .login-hero h1{font-size:30px;margin-bottom:5px}
+ .role-login .login-hero p{font-size:13px}
+ .role-login .login-hero .eyebrow{font-size:10px;margin:0 0 6px}
+ .role-login .login-footnote{border:0;padding:0;font-size:10px;max-width:360px}
+ .role-login .login-box.role-picker{padding:20px}
+}
+@media(max-width:380px){
+ .login-layout.role-login{padding:18px 10px;gap:16px}
+ .role-login .login-box.role-picker{padding:15px}
+ .role-login .role-choice{padding:10px;gap:8px}
+ .role-login .role-choice-text strong{font-size:13px}
+}

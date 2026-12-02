@@ -265,8 +265,8 @@ export default function App(){
       <div className="side-spacer"/>
       <div className="side-dataset"><ShieldCheck size={18}/><div><strong>Dữ liệu giả lập</strong></div></div>
       <div className="side-account">
-        <div className="side-account-info"><span className="avatar"><UserRound size={16}/></span><div><strong>{session.user.name}</strong><small>{isVisitor?'Chế độ xem thử':session.user.email+' · '+session.user.role}</small></div></div>
-        <button type="button" className="account-action" onClick={switchAccount}><LogOut size={16}/>{isVisitor?'Đăng nhập nhân sự':'Đổi tài khoản / Đăng xuất'}<ArrowRight size={14}/></button>
+        <div className="side-account-info"><span className="avatar"><UserRound size={16}/></span><div><strong>{session.user.name}</strong><small>{isVisitor?'Chế độ xem thử':session.user.role}</small>{!isVisitor&&<small className="side-email" title={session.user.email}>{session.user.email}</small>}</div></div>
+        <button type="button" className="account-action" onClick={switchAccount}><LogOut size={16}/><span>{isVisitor?'Đăng nhập nhân sự':'Đổi vai trò / Đăng xuất'}</span><ArrowRight size={14}/></button>
         {!isVisitor&&<button type="button" className="public-action" onClick={publicPreview}>Xem công khai</button>}
       </div>
     </aside>
