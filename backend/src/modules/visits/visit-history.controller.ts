@@ -13,7 +13,7 @@ export class VisitHistoryController {
 
   @Get('changes')
   async changes(@Req() req:any){
-    if(!['MANAGER','ADMIN'].includes(userFrom(req).role))throw new ForbiddenException('Only managers and administrators may inspect history changes');
+    if(!['MANAGER','ADMIN','DEMO'].includes(userFrom(req).role))throw new ForbiddenException('Only managers and administrators may inspect history changes');
     const changes=await this.db.visitHistoryChange.findMany({
       take:100,orderBy:{createdAt:'desc'},
       select:{id:true,day:true,beforeMorning:true,beforeAfternoon:true,afterMorning:true,afterAfternoon:true,reason:true,createdAt:true,
@@ -25,7 +25,7 @@ export class VisitHistoryController {
   @Post()
   async save(@Body() body:SaveVisitHistoryDto,@Req() req:any){
     const user=userFrom(req);
-    if(!['ADMIN','MANAGER'].includes(user.role))throw new ForbiddenException('Only Manager or Admin can update historical aggregate visits');
+    if(!['ADMIN','MANAGER','DEMO'].includes(user.role))throw new ForbiddenException('Only Manager or Admin can update historical aggregate visits');
     if(!isValidObservedDay(body.day))throw new BadRequestException('Ngày ghi nhận phải hợp lệ và không được sau ngày hiện tại (Việt Nam)');
     if(body.morningVisits+body.afternoonVisits>100000)throw new BadRequestException('Tổng lượt khám mỗi ngày không được vượt 100.000');
     const reason=(body.reason??'').trim();

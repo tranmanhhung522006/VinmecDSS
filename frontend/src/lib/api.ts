@@ -1,4 +1,4 @@
-export type StaffRole='MANAGER'|'COORDINATOR'|'ANALYST'|'ADMIN';
+export type StaffRole='MANAGER'|'COORDINATOR'|'ANALYST'|'ADMIN'|'DEMO';
 export type StaffUser={name:string;email:string;role:StaffRole};
 export type Session={token:string;user:StaffUser};
 
@@ -36,7 +36,7 @@ export function loadSession():Session|null{
     const object=value as {token:unknown;user:unknown};
     if(typeof object.token!=='string'||!object.token||!object.user||typeof object.user!=='object')return null;
     const user=object.user as Record<string,unknown>;
-    if(typeof user.name!=='string'||typeof user.email!=='string'||!['MANAGER','COORDINATOR','ANALYST','ADMIN'].includes(String(user.role)))return null;
+    if(typeof user.name!=='string'||typeof user.email!=='string'||!['MANAGER','COORDINATOR','ANALYST','ADMIN','DEMO'].includes(String(user.role)))return null;
     return {token:object.token,user:user as StaffUser};
   }catch{return null;}
 }

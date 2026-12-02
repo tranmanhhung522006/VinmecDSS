@@ -11,11 +11,11 @@ import OperationsDashboard from './components/OperationsDashboard';
 import AiWorkspace from './components/AiWorkspace';
 import type {AiMessage,AiAnswer} from './lib/ai.types';
 import {ApiError,request,loadSession,saveSession,clearSession,type StaffUser} from './lib/api';
-import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,Stethoscope,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal} from 'lucide-react';
+import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,Stethoscope,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal,Database} from 'lucide-react';
 import {ForecastQualityCard,ScenarioCapacityChart,type ForecastQuality} from './components/OperationsAnalytics';
 import {downloadCsv} from './utils/csv';
 
-type Role='MANAGER'|'COORDINATOR'|'ANALYST'|'ADMIN'|'VIEWER';
+type Role='MANAGER'|'COORDINATOR'|'ANALYST'|'ADMIN'|'DEMO'|'VIEWER';
 type User={name:string;email:string;role:Role};
 type Alt={doctors:number;capacity:number;gap:number;surplus:number;utilizationPercent:number;addedCostVnd:number;eligible:boolean;servesDemand:boolean;score:number;reason:string};
 type Scenario={id:string;title:string;targetDay:string;baselineDemand:number;growthPercent:number;demand:number;assumptions:{currentDoctors:number;availableDoctors:number;rooms:number;visitsPerDoctor:number;extraDoctorCost:number};alternatives:Alt[];recommendation:{recommended:Alt|null;criteria:string};decision?:{action:'APPROVED'|'REJECTED';alternativeDoctors:number|null;rationale:string;actor?:{name:string};createdAt:string}|null;createdAt:string;author?:{name:string};insights?:{text:string;source:string}[]};
@@ -36,13 +36,21 @@ function ForecastEvidence({forecast}:{forecast:Forecast}){
     <p className="tiny muted">Dữ liệu tổng hợp giả lập từ PostgreSQL. Xem toàn bộ lịch sử và cập nhật (nếu có quyền) ở bảng Dữ liệu lượt khám lịch sử bên dưới.</p>
   </details>;
 }
-type Tab='overview'|'scenario'|'capacity'|'shifts'|'studies'|'ai'|'history'|'methodology';
+type Tab='overview'|'scenario'|'capacity'|'shifts'|'studies'|'ai'|'history'|'methodology'|'data';
+const roleMenus:Record<Role,Tab[]>={
+  MANAGER:['overview','studies','history','scenario','capacity','ai','data','methodology'],
+  COORDINATOR:['overview','scenario','capacity','shifts','studies','history'],
+  ANALYST:['overview','data','scenario','capacity','shifts','methodology','ai','studies','history'],
+  ADMIN:['overview','data','history','studies','scenario','methodology'],
+  DEMO:['overview','scenario','capacity','shifts','ai','studies','history','data','methodology'],
+  VIEWER:['overview','scenario','capacity','shifts','ai','methodology']
+};
 const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' ₫';
 function Pill({children,kind='neutral'}:{children:ReactNode,kind?:'neutral'|'good'|'bad'|'info'}){return <span className={'pill '+kind}>{children}</span>}
 export default function App(){
   const visitor={token:'',user:{name:'Public Visitor',email:'',role:'VIEWER' as Role}};
   const [session,setSession]=useState<{token:string;user:User}>(()=>loadSession()||visitor);
-  const [showLogin,setShowLogin]=useState(false);
+  const [showLogin,setShowLogin]=useState(()=>!loadSession());
   const [sidebarOpen,setSidebarOpen]=useState(false);
   useEffect(()=>{
     if(!sidebarOpen)return;
@@ -67,6 +75,8 @@ export default function App(){
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[tab]);
   const token=session.token;
   const isVisitor=session.user.role==='VIEWER';
+  const allowedTabs=roleMenus[session.user.role];
+  const canApprove=['MANAGER','DEMO'].includes(session.user.role);
   const isPreview=selected?.id==='public-preview';
   const forecastReady=demandSource==='manual'||(!forecastLoading&&!forecastError&&forecast?.targetDay===targetDay);
   const effectiveBaseline=demandSource==='manual'?baseline:forecast?.targetDay===targetDay?forecast.predictedVisits:0;
@@ -115,7 +125,7 @@ export default function App(){
   useEffect(()=>{request<ForecastQuality>('/public/forecast-quality').then(setForecastQuality).catch(()=>setForecastQuality({sampleCount:0,mae:null,mape:null,rmse:null,bias:null,model:'N/A',message:'Chưa có kết quả đánh giá dự báo.'}));},[]);
   useEffect(()=>{if(!token){setAiStatus(null);return;}let alive=true;request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).then(x=>{if(alive)setAiStatus(x)}).catch(()=>{});return ()=>{alive=false}},[token]);
   async function doAction(action:(expected:number)=>Promise<void>){const expected=revision.current;setError('');setNotice('');setBusy(true);try{await action(expected)}catch(e){if(expected!==revision.current)return;if(e instanceof ApiError&&e.status===401){switchAccount()}else setError(e instanceof Error?e.message:'Thao tác thất bại.')}finally{if(expected===revision.current)setBusy(false)}}
-  function navigate(t:Tab){if((t==='history'||t==='studies')&&isVisitor)return;setTab(t);setSidebarOpen(false);}
+  function navigate(t:Tab){if(!allowedTabs.includes(t))return;setTab(t);setSidebarOpen(false);}
   // Automatic forecast uses the existing read-only API, never creates ForecastRun rows.
   // Ignore late responses when the date, source, history or active session changes.
   useEffect(()=>{
@@ -221,7 +231,7 @@ export default function App(){
       if(expected===revision.current&&status)setAiStatus(status);
     });
   }
-  async function decide(action:'APPROVED'|'REJECTED'){if(!selected||isPreview||resultStale||session.user.role!=='MANAGER')return;if(rationale.trim().length<10){setError('Cần ghi lý do ít nhất 10 ký tự.');return;}await doAction(async expected=>{await request('/decisions','POST',{scenarioId:selected.id,action,alternativeDoctors:action==='APPROVED'?selectedDoctors:undefined,rationale},token);const result=await request<Scenario>('/scenarios/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;setSelected(result);setNotice('Decision finalized and recorded with the acting manager and timestamp.');await refresh(token,expected);});}
+  async function decide(action:'APPROVED'|'REJECTED'){if(!selected||isPreview||resultStale||!canApprove)return;if(rationale.trim().length<10){setError('Cần ghi lý do ít nhất 10 ký tự.');return;}await doAction(async expected=>{await request('/decisions','POST',{scenarioId:selected.id,action,alternativeDoctors:action==='APPROVED'?selectedDoctors:undefined,rationale},token);const result=await request<Scenario>('/scenarios/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;setSelected(result);setNotice('Decision finalized and recorded with the acting manager and timestamp.');await refresh(token,expected);});}
   function exportHistoryCsv(){
     if(isVisitor)return;
     const rows:unknown[][]=[['Scenario ID','Title','Target day','Demand','Recommended doctors','Decision','Created by','Created at']];
@@ -240,14 +250,16 @@ export default function App(){
       ['studies','Hồ sơ phân tích & duyệt',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode],
       ['history','Lịch sử quyết định',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode]
     ]:[]),
+    ['data','Dữ liệu lượt khám',<Database size={18}/>],
     ['methodology','Phương pháp & mô hình',<FileText size={18}/>]
   ];
+  const visibleNav=allowedTabs.flatMap(t=>nav.filter(item=>item[0]===t));
   return <div className="app-shell v05">
     {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Đóng menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
       <div className="brand"><span className="brand-box"><Stethoscope size={19}/></span><span><strong>VINMEC DSS</strong><small>Hospital Operations</small></span></div>
-      <div className="side-label">KHÁM NGOẠI TRÚ</div>
-      <nav aria-label="Các phân hệ">{nav.map(([k,label,icon])=>
+      <div className="side-label">{session.user.role==='DEMO'?'DEMO WORKSPACE':isVisitor?'XEM CÔNG KHAI':session.user.name.toUpperCase()}</div>
+      <nav aria-label="Các phân hệ">{visibleNav.map(([k,label,icon])=>
         <button key={k} className={'nav-item '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} onClick={()=>navigate(k)} type="button">{icon}<span>{label}</span></button>
       )}</nav>
       <div className="side-spacer"/>
@@ -255,7 +267,7 @@ export default function App(){
       <div className="side-account">
         <div className="side-account-info"><span className="avatar"><UserRound size={16}/></span><div><strong>{session.user.name}</strong><small>{isVisitor?'Chế độ xem thử':session.user.email+' · '+session.user.role}</small></div></div>
         <button type="button" className="account-action" onClick={switchAccount}><LogOut size={16}/>{isVisitor?'Đăng nhập nhân sự':'Đổi tài khoản / Đăng xuất'}<ArrowRight size={14}/></button>
-        {!isVisitor&&<button type="button" className="public-action" onClick={publicPreview}>Quay lại bản demo công khai</button>}
+        {!isVisitor&&<button type="button" className="public-action" onClick={publicPreview}>Xem công khai</button>}
       </div>
     </aside>
     <div className="workspace">
@@ -263,14 +275,15 @@ export default function App(){
         <div className="top-actions"><span className="dss-tag blue">Dữ liệu giả lập</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Đăng nhập':'Đổi tài khoản'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Đóng menu':'Mở menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
       </header>
       <main className="main" key={tab}><div className="page-head"><div><div className="eyebrow">ĐIỀU HÀNH KHÁM NGOẠI TRÚ</div>
-        <h1>{tab==='overview'?'Điều hành khám ngoại trú':tab==='scenario'?'Dự báo & phân bổ nguồn lực':tab==='capacity'?'Capacity Planning Lab':tab==='shifts'?'Phân bổ nguồn lực theo ca':tab==='studies'?'Hồ sơ phân tích & phê duyệt':tab==='history'?'Hồ sơ quyết định':tab==='ai'?'Trợ lý phân tích':'Phương pháp & mô hình'}</h1>
+        <h1>{tab==='overview'?'Điều hành khám ngoại trú':tab==='scenario'?'Dự báo & phân bổ nguồn lực':tab==='capacity'?'Capacity Planning Lab':tab==='shifts'?'Phân bổ nguồn lực theo ca':tab==='studies'?'Hồ sơ phân tích & phê duyệt':tab==='history'?'Hồ sơ quyết định':tab==='ai'?'Trợ lý phân tích':tab==='data'?'Dữ liệu lượt khám':'Phương pháp & mô hình'}</h1>
         <p className="muted">Nguyên mẫu học thuật, không phải hệ thống chính thức của Vinmec.</p></div><Pill kind="info">{isVisitor?'XEM THỬ':session.user.role}</Pill></div>
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
-  {(tab==='overview'||tab==='scenario')&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
+  {session.user.role!=='ADMIN'&&(tab==='overview'||tab==='scenario')&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
   {tab==='overview'&&<OperationsDashboard summary={summary} quality={forecastQuality} scenarios={scenarios} isVisitor={isVisitor}
     onScenario={()=>navigate('scenario')} onHistory={()=>navigate('history')}
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Đã cập nhật dữ liệu từ backend.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
+  {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
   {tab==='capacity'&&<CapacityPlanningLab department={summary?.department??null} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
   {tab==='shifts'&&<ShiftAllocationLab token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
@@ -308,9 +321,9 @@ export default function App(){
   <div className="table-wrap"><table><thead><tr><th>Bác sĩ</th><th>Công suất</th><th>Thiếu</th><th>Chi phí thêm</th><th>Trạng thái</th></tr></thead><tbody>{selected.alternatives.map(a=><tr key={a.doctors} className={a.doctors===selected.recommendation.recommended?.doctors?'highlight-row':''}><td><strong>{a.doctors}</strong>{a.doctors===selected.recommendation.recommended?.doctors&&<span className="subcell">Đề xuất</span>}</td><td>{a.capacity}</td><td className={a.gap?'red':'green'}>{a.gap}</td><td>{money(a.addedCostVnd)}</td><td><Pill kind={!a.eligible?'bad':a.servesDemand?'good':'neutral'}>{!a.eligible?'Vượt giới hạn':a.servesDemand?'Đủ công suất':'Thiếu công suất'}</Pill></td></tr>)}</tbody></table></div><ScenarioCapacityChart alternatives={selected.alternatives} demand={selected.demand} recommendedDoctors={selected.recommendation.recommended?.doctors??null}/><details className="method"><summary>Mô hình: Weighted Scoring</summary><p>{selected.recommendation.criteria}</p></details><div className="button-row">{isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&<button className="primary" type="button" disabled={busy||!canSave} onClick={()=>void saveScenario()}><ClipboardCheck size={15}/> Lưu kịch bản phân tích</button>}<button className="secondary" type="button" disabled={busy||resultStale} onClick={downloadReport}><FileText size={15}/> Xuất JSON</button></div>
   {isPreview&&<p className="tiny muted">{isVisitor?'Bản xem thử công khai không lưu. Đăng nhập nhân sự để lưu.':session.user.role==='ADMIN'?'Admin chỉ được tính thử, không được lưu hoặc duyệt.':'Lưu kịch bản để trình quản lý xem xét. Hệ thống sẽ tính lại khi lưu.'}</p>}
   {reportOpen&&<small className="muted">{isPreview?'Đã xuất kết quả tính thử, chưa lưu.':'Đã xuất báo cáo từ kịch bản đã lưu.'}</small>}</article>
-  {!isPreview&&!resultStale&&<article className="card panel"><h2>Quyết định của quản lý</h2>{selected.decision?<div className="decision-record"><Pill kind={selected.decision.action==='APPROVED'?'good':'bad'}>{selected.decision.action}</Pill><p>{selected.decision.rationale}</p><small>Recorded by {selected.decision.actor?.name||'Manager'} · {new Date(selected.decision.createdAt).toLocaleString()}</small></div>:<><p className="muted">{isVisitor?'Bạn đang xem thử. Đăng nhập Manager để lưu và phê duyệt.':'Chỉ tài khoản Manager có thể phê duyệt hoặc từ chối. Quyết định lưu một lần, không thể ghi đè.'}</p><label className="field">Phương án cần phê duyệt<select value={selectedDoctors} onChange={e=>setSelectedDoctors(Number(e.target.value))}>{selected.alternatives.filter(a=>a.eligible).map(a=><option key={a.doctors} value={a.doctors}>{a.doctors} doctors · {a.capacity} visits</option>)}</select></label><label className="field">Lý do ra quyết định<textarea value={rationale} maxLength={500} minLength={10} rows={3} onChange={e=>setRationale(e.target.value)}/></label><div className="button-row"><button className="secondary danger" type="button" onClick={()=>decide('REJECTED')} disabled={busy||session.user.role!=='MANAGER'}>Từ chối</button><button className="primary" onClick={()=>decide('APPROVED')} disabled={busy||session.user.role!=='MANAGER'||!selected.alternatives.some(a=>a.eligible)}>Phê duyệt phương án</button></div></>}</article>}
+  {!isPreview&&!resultStale&&<article className="card panel"><h2>Quyết định của quản lý</h2>{selected.decision?<div className="decision-record"><Pill kind={selected.decision.action==='APPROVED'?'good':'bad'}>{selected.decision.action}</Pill><p>{selected.decision.rationale}</p><small>Recorded by {selected.decision.actor?.name||'Manager'} · {new Date(selected.decision.createdAt).toLocaleString()}</small></div>:<><p className="muted">{isVisitor?'Bạn đang xem thử. Đăng nhập Manager để lưu và phê duyệt.':'Manager hoặc Demo được phê duyệt / từ chối. Quyết định chỉ lưu một lần.'}</p><label className="field">Phương án cần phê duyệt<select value={selectedDoctors} onChange={e=>setSelectedDoctors(Number(e.target.value))}>{selected.alternatives.filter(a=>a.eligible).map(a=><option key={a.doctors} value={a.doctors}>{a.doctors} doctors · {a.capacity} visits</option>)}</select></label><label className="field">Lý do ra quyết định<textarea value={rationale} maxLength={500} minLength={10} rows={3} onChange={e=>setRationale(e.target.value)}/></label><div className="button-row"><button className="secondary danger" type="button" onClick={()=>decide('REJECTED')} disabled={busy||!canApprove}>Từ chối</button><button className="primary" onClick={()=>decide('APPROVED')} disabled={busy||!canApprove||!selected.alternatives.some(a=>a.eligible)}>Phê duyệt phương án</button></div></>}</article>}
   {!resultStale&&(!isPreview||isVisitor)&&<details className="card panel ai-advisor optional-advisor"><summary><Sparkles size={17}/><span>Tư vấn bổ sung</span><small>Tùy chọn</small></summary><div className="advisor-body">
-    <div className="panel-head"><p className="muted">Mô hình: LLM Advisory</p><button type="button" className="secondary" onClick={()=>navigate('ai')}>Mở trợ lý <ArrowRight size={14}/></button></div>
+    <div className="panel-head"><p className="muted">Mô hình: LLM Advisory</p>{allowedTabs.includes('ai')&&<button type="button" className="secondary" onClick={()=>navigate('ai')}>Mở trợ lý <ArrowRight size={14}/></button>}</div>
     <div className="ai-status"><span className={'dss-tag '+(isVisitor?'neutral':aiStatus?.configured?'good':'warn')}>{isVisitor?'Giải thích công khai':aiStatus?.configured?'AI đã được cấu hình':'Chưa xác nhận API key'}</span>{aiStatus?.configured&&<small>{aiStatus.remaining}/{aiStatus.dailyLimit} lượt giải thích AI còn lại trong ngày (toàn hệ thống)</small>}</div>
     <label className="field">Bạn muốn kiểm tra điều gì?<textarea rows={2} value={question} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>
     <div className="ai-question-row">{['Có nguy cơ thiếu công suất không?','Đánh đổi giữa chi phí và nhân sự thế nào?','Cần xác minh gì trước khi phê duyệt?'].map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>setQuestion(q)}>{q}</button>)}</div>

@@ -10,7 +10,7 @@ const fmt=(n:number)=>new Intl.NumberFormat('vi-VN').format(n);
 const today=()=>new Date(Date.now()+7*60*60*1000).toISOString().slice(0,10);
 
 export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
-  const canEdit=role==='MANAGER'||role==='ADMIN';
+  const canEdit=role==='MANAGER'||role==='ADMIN'||role==='DEMO';
   const [data,setData]=useState<Listing|null>(null);
   const [changes,setChanges]=useState<Changes['changes']>([]);
   const [day,setDay]=useState(today);

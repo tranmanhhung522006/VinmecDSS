@@ -3,6 +3,7 @@ import type {ChatTurn} from '../ai.workflow';
 import {Type} from 'class-transformer';
 
 export class LoginDto {@IsString() @MaxLength(200) email!:string; @IsString() @MaxLength(200) password!:string;}
+export class DemoLoginDto {@IsIn(['MANAGER','COORDINATOR','ANALYST','ADMIN','DEMO']) role!: 'MANAGER'|'COORDINATOR'|'ANALYST'|'ADMIN'|'DEMO';}
 export class ForecastDto {@IsString() targetDay!:string;}
 export class ScenarioDto {
   @IsString() @MaxLength(100) title!:string;
