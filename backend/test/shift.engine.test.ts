@@ -22,7 +22,7 @@ test('honors global doctor-slot budget even when individual windows are open',()
   assert.ok(r.recommended.totalDoctorSlots<=7);
   assert.equal(r.recommended.plannedShortfall,60);
   assert.equal(r.recommended.coversAllWindows,false);
-  assert.ok(r.warnings.some(x=>x.includes('Không tìm thấy')));
+  assert.ok(r.warnings.some(x=>x.includes('No allocation covers all demand')));
 });
 test('never uses rooms beyond individual window limits',()=>{
   const shifts:ShiftPlanningInput['shifts']=[

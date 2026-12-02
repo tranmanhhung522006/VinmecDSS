@@ -22,17 +22,17 @@ type Scenario={id:string;title:string;targetDay:string;baselineDemand:number;gro
 type Summary={department:{name:string;activeDoctors:number;availableDoctors:number;rooms:number;visitsPerDoctor:number;extraDoctorCost:number};latestRecordedVisits:number;capacity:number;utilizationPercent:number;daily:{day:string;visits:number}[];disclaimer:string};
 type Forecast={predictedVisits:number;model:string;trainingDays:number;explanation:string;targetDay:string;sample?:{day:string;visits:number}[]};
 const historyDate=(day:string)=>day.slice(0,10).split('-').reverse().join('/');
-const historyWeekday=(day:string)=>new Intl.DateTimeFormat('vi-VN',{weekday:'long',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
+const historyWeekday=(day:string)=>new Intl.DateTimeFormat('en-GB',{weekday:'long',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z'));
 function ForecastEvidence({forecast}:{forecast:Forecast}){
   const sample=forecast.sample;
   const total=sample?.reduce((sum,row)=>sum+row.visits,0)??0;
   const sameWeekday=forecast.model==='WEEKDAY_MEAN_4';
   return <details className="method" key={forecast.targetDay}>
-    <summary>Xem dữ liệu lịch sử dùng để dự báo</summary>
-    <p>{sameWeekday?'Lấy tối đa 4 ngày cùng thứ gần nhất, có ít nhất 2 ngày phù hợp.':'Không đủ 2 ngày cùng thứ; lấy tối đa 7 ngày có dữ liệu gần nhất.'} Chỉ sử dụng các ngày trước {historyDate(forecast.targetDay)}.</p>
-    {sample&&sample.length>0?<><div className="table-wrap"><table><thead><tr><th>Ngày</th><th>Thứ</th><th>Lượt khám</th></tr></thead><tbody>{sample.map(row=><tr key={row.day}><td>{historyDate(row.day)}</td><td>{historyWeekday(row.day)}</td><td>{row.visits}</td></tr>)}</tbody></table></div>
-      <p><strong>Tổng: {total} lượt / {sample.length} ngày = {(total/sample.length).toLocaleString('vi-VN',{maximumFractionDigits:2})} lượt/ngày.</strong></p>
-      <p> Làm tròn đến số nguyên: <strong>{forecast.predictedVisits} lượt khám.</strong></p></>:<p>Máy chủ chưa trả về danh sách ngày được dùng. Không thể xác nhận các dòng dữ liệu của lần dự báo này.</p>}
+    <summary>Forecast training data</summary>
+    <p>{sameWeekday?'Use up to four recent matching weekdays (at least two required).':'Fewer than two matching weekdays; use up to seven recent recorded days.'} Only dates before {historyDate(forecast.targetDay)}.</p>
+    {sample&&sample.length>0?<><div className="table-wrap"><table><thead><tr><th>Date</th><th>Weekday</th><th>Visits</th></tr></thead><tbody>{sample.map(row=><tr key={row.day}><td>{historyDate(row.day)}</td><td>{historyWeekday(row.day)}</td><td>{row.visits}</td></tr>)}</tbody></table></div>
+      <p><strong>Total: {total} visits / {sample.length} days = {(total/sample.length).toLocaleString('en-GB',{maximumFractionDigits:2})} visits/day.</strong></p>
+      <p> Rounded to an integer: <strong>{forecast.predictedVisits} visits.</strong></p></>:<p>Training dates are unavailable.</p>}
     
   </details>;
 }
@@ -67,7 +67,7 @@ export default function App(){
   const [historySearch,setHistorySearch]=useState(''),[historyStatus,setHistoryStatus]=useState('ALL');
   const filteredScenarios=scenarios.filter(s=>(historyStatus==='ALL'||(s.decision?.action||'PENDING')===historyStatus)
     && (s.title+' '+s.targetDay+' '+(s.author?.name||'')).toLocaleLowerCase().includes(historySearch.trim().toLocaleLowerCase()));
-  const [title,setTitle]=useState('Mô phỏng nhu cầu khám tăng'),[targetDay,setTargetDay]=useState(()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}),[baseline,setBaseline]=useState(200),[growth,setGrowth]=useState(30),[rationale,setRationale]=useState('Reviewed the capacity constraints and incremental staffing cost.'),[selectedDoctors,setSelectedDoctors]=useState<number>(9),[question,setQuestion]=useState('Phương án này có những rủi ro, đánh đổi và bước kiểm tra nào trước khi phê duyệt?');
+  const [title,setTitle]=useState('Outpatient demand growth scenario'),[targetDay,setTargetDay]=useState(()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}),[baseline,setBaseline]=useState(200),[growth,setGrowth]=useState(30),[rationale,setRationale]=useState('Reviewed the capacity constraints and incremental staffing cost.'),[selectedDoctors,setSelectedDoctors]=useState<number>(9),[question,setQuestion]=useState('What are the risks, trade-offs and checks before approval?');
   const [demandSource,setDemandSource]=useState<'history'|'manual'>('history');
   const [forecastLoading,setForecastLoading]=useState(false),[forecastError,setForecastError]=useState('');
   const [historyVersion,setHistoryVersion]=useState(0);
@@ -95,7 +95,7 @@ export default function App(){
   }
   function switchAccount(){revokeActiveSession();revision.current++;clearSession();setSession(visitor);resetPrivateState();setSummary(null);setShowLogin(true);}
   function publicPreview(){revokeActiveSession();revision.current++;clearSession();setSession(visitor);resetPrivateState();setSummary(null);setShowLogin(false);}
-  function login(tok:string,user:StaffUser){revision.current++;resetPrivateState();const data={token:tok,user};saveSession(data);setSession(data);setShowLogin(false);setNotice('Đăng nhập thành công: '+user.name+'.');}
+  function login(tok:string,user:StaffUser){revision.current++;resetPrivateState();const data={token:tok,user};saveSession(data);setSession(data);setShowLogin(false);setNotice('Signed in as '+user.name+'.');}
   async function refresh(t=token,expected=revision.current){
     const [sum,rows]=t?await Promise.all([
       request<Summary>('/dashboard/summary','GET',undefined,t),
@@ -116,15 +116,15 @@ export default function App(){
         await refresh(token,expected);
       }catch(e){
         if(!alive||expected!==revision.current)return;
-        if(e instanceof ApiError&&e.status===401){publicPreview();setNotice('Phiên làm việc đã hết hạn. Hãy đăng nhập lại nếu muốn lưu dữ liệu.');}
-        else setError(e instanceof Error?e.message:'Không tải được dữ liệu.');
+        if(e instanceof ApiError&&e.status===401){publicPreview();setNotice('Session expired. Sign in again to save data.');}
+        else setError(e instanceof Error?e.message:'Unable to load data.');
       }
     }
     void initialize();return ()=>{alive=false};
   },[token]);
-  useEffect(()=>{request<ForecastQuality>('/public/forecast-quality').then(setForecastQuality).catch(()=>setForecastQuality({sampleCount:0,mae:null,mape:null,rmse:null,bias:null,model:'N/A',message:'Chưa có kết quả đánh giá dự báo.'}));},[]);
+  useEffect(()=>{request<ForecastQuality>('/public/forecast-quality').then(setForecastQuality).catch(()=>setForecastQuality({sampleCount:0,mae:null,mape:null,rmse:null,bias:null,model:'N/A',message:'No forecast evaluation available.'}));},[]);
   useEffect(()=>{if(!token){setAiStatus(null);return;}let alive=true;request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).then(x=>{if(alive)setAiStatus(x)}).catch(()=>{});return ()=>{alive=false}},[token]);
-  async function doAction(action:(expected:number)=>Promise<void>){const expected=revision.current;setError('');setNotice('');setBusy(true);try{await action(expected)}catch(e){if(expected!==revision.current)return;if(e instanceof ApiError&&e.status===401){switchAccount()}else setError(e instanceof Error?e.message:'Thao tác thất bại.')}finally{if(expected===revision.current)setBusy(false)}}
+  async function doAction(action:(expected:number)=>Promise<void>){const expected=revision.current;setError('');setNotice('');setBusy(true);try{await action(expected)}catch(e){if(expected!==revision.current)return;if(e instanceof ApiError&&e.status===401){switchAccount()}else setError(e instanceof Error?e.message:'Action failed.')}finally{if(expected===revision.current)setBusy(false)}}
   function navigate(t:Tab){if(!allowedTabs.includes(t))return;setTab(t);setSidebarOpen(false);}
   // Automatic forecast uses the existing read-only API, never creates ForecastRun rows.
   // Ignore late responses when the date, source, history or active session changes.
@@ -137,7 +137,7 @@ export default function App(){
       void request<Forecast>('/public/forecast','POST',{targetDay}).then(f=>{
         if(active&&expected===revision.current)setForecast(f);
       }).catch(e=>{
-        if(active&&expected===revision.current)setForecastError(e instanceof Error&&e.message==='No historical data before selected date'?'Không có dữ liệu lịch sử trước ngày này. Hãy chọn ngày khác hoặc nhập thủ công.':'Không lấy được dự báo. Hãy thử lại hoặc nhập thủ công.');
+        if(active&&expected===revision.current)setForecastError(e instanceof Error&&e.message==='No historical data before selected date'?'No history before this date. Choose another date or enter demand manually.':'Forecast unavailable. Retry or enter demand manually.');
       }).finally(()=>{if(active&&expected===revision.current)setForecastLoading(false);});
     },250);
     return ()=>{active=false;window.clearTimeout(timer);};
@@ -159,7 +159,7 @@ export default function App(){
     await doAction(async expected=>{
       const s=await request<Scenario>('/public/evaluate','POST',payload);
       if(expected!==revision.current)return;
-      showResult(s,key);setNotice('Đã tính toán · Chưa lưu');
+      showResult(s,key);setNotice('Calculated · Unsaved');
     });
   }
   async function saveScenario(){
@@ -171,7 +171,7 @@ export default function App(){
       if(expected!==revision.current)return;
       showResult(saved,key);
       const changed=JSON.stringify(saved.assumptions)!==JSON.stringify(preview.assumptions)||JSON.stringify(saved.alternatives)!==JSON.stringify(preview.alternatives);
-      setNotice(changed?'Đã lưu. Backend đã tính lại theo nguồn lực hiện tại; hãy kiểm tra kết quả mới trước khi duyệt.':'Đã lưu kịch bản.');
+      setNotice(changed?'Saved. Results were recalculated using current resources; review before approval.':'Scenario saved.');
       await refresh(token,expected);
     });
   }
@@ -196,8 +196,8 @@ export default function App(){
       if(isVisitor){
         const r=selected.recommendation.recommended;
         result={source:'RULE_BASED_FALLBACK',reason:'PUBLIC_PREVIEW',
-          answer:r?'Theo dữ liệu giả lập, phương án '+r.doctors+' bác sĩ có công suất '+r.capacity+' lượt cho nhu cầu '+selected.demand+' lượt. Thiếu '+r.gap+' lượt và chi phí bổ sung '+money(r.addedCostVnd)+'. Đăng nhập nhân sự để hỏi OpenAI với phân tích What-if tự nhiên và hội thoại nhiều lượt.':'Hiện không có phương án đáp ứng ràng buộc. Hãy điều chỉnh nguồn lực để phân tích tiếp.',
-          warnings:['Đây là diễn giải theo quy tắc, không phải OpenAI.'],nextActions:['Đăng nhập nhân sự và lưu kịch bản để sử dụng AI thực tế.'],
+          answer:r?'Using synthetic data, the option with '+r.doctors+' doctors has a capacity of '+r.capacity+' visits for a demand of '+selected.demand+' visits. Shortfall: '+r.gap+' visits; additional cost: '+money(r.addedCostVnd)+'. Sign in to use OpenAI for conversational what-if analysis.':'No feasible option. Adjust resources and try again.',
+          warnings:['Rule-based explanation, not OpenAI.'],nextActions:['Sign in and save a scenario to use AI.'],
           intent:{kind:'explain',demandChangePercent:null,absoluteDemand:null,doctorDelta:null,roomDelta:null,topic:''},intentSource:'LOCAL',
           evidence:{currentDemand:selected.demand,originalRecommendation:selected.recommendation.recommended,currentAssumptions:selected.assumptions,comparison:null,note:'Public preview'},disclaimer:'Synthetic demo',cached:false};
       }else{
@@ -219,19 +219,19 @@ export default function App(){
     if(!selected||(!isVisitor&&isPreview)||resultStale)return;
     if(isVisitor){
       const r=selected.recommendation.recommended;
-      setInsight({source:'RULE_BASED_FALLBACK',text:r?'NHẬN ĐỊNH: Nhu cầu mô phỏng '+selected.demand+' lượt; '+r.doctors+' bác sĩ có công suất '+r.capacity+' lượt.\n\nĐÁNH ĐỔI: Thiếu '+r.gap+' lượt, chi phí thêm '+money(r.addedCostVnd)+'.\n\nRỦI RO: Chưa có thông tin ca trực, chuyên khoa hay bệnh nhân cụ thể.\n\nBƯỚC TIẾP THEO: Đối chiếu nguồn lực thực tế trước quyết định.':'Chưa có phương án đủ điều kiện. Cần xem xét giới hạn nhân sự và phòng khám.'});
+      setInsight({source:'RULE_BASED_FALLBACK',text:r?'ASSESSMENT: Simulated demand '+selected.demand+' visits; '+r.doctors+' doctors has a capacity of '+r.capacity+' visits.\n\nTRADE-OFF: Shortfall '+r.gap+' visits; additional cost '+money(r.addedCostVnd)+'.\n\nRISK: No individual shifts, specialties or patient records.\n\nNEXT STEP: Verify available resources before deciding.':'No eligible option. Review staffing and room constraints.'});
       return;
     }
     await doAction(async expected=>{
       const result=await request<{text:string;source:string;reason?:string;evidence?:{demand:number;recommended:{doctors:number}|null;warnings:string[]}}>('/scenarios/'+selected.id+'/insights','POST',{question},token);
       if(expected!==revision.current)return;
       setInsight(result);
-      setNotice(result.source==='OPENAI'?'AI đã phân tích. Số liệu vẫn do hệ thống DSS quyết định.':'Đã sử dụng giải thích dự phòng khi AI không khả dụng hoặc vượt hạn mức.');
+      setNotice(result.source==='OPENAI'?'AI explanation ready. Calculations remain DSS-derived.':'Rule-based fallback used.');
       const status=await request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).catch(()=>null);
       if(expected===revision.current&&status)setAiStatus(status);
     });
   }
-  async function decide(action:'APPROVED'|'REJECTED'){if(!selected||isPreview||resultStale||!canApprove)return;if(rationale.trim().length<10){setError('Cần ghi lý do ít nhất 10 ký tự.');return;}await doAction(async expected=>{await request('/decisions','POST',{scenarioId:selected.id,action,alternativeDoctors:action==='APPROVED'?selectedDoctors:undefined,rationale},token);const result=await request<Scenario>('/scenarios/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;setSelected(result);setNotice('Đã lưu quyết định.');await refresh(token,expected);});}
+  async function decide(action:'APPROVED'|'REJECTED'){if(!selected||isPreview||resultStale||!canApprove)return;if(rationale.trim().length<10){setError('Enter a rationale of at least 10 characters.');return;}await doAction(async expected=>{await request('/decisions','POST',{scenarioId:selected.id,action,alternativeDoctors:action==='APPROVED'?selectedDoctors:undefined,rationale},token);const result=await request<Scenario>('/scenarios/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;setSelected(result);setNotice('Decision saved.');await refresh(token,expected);});}
   function exportHistoryCsv(){
     if(isVisitor)return;
     const rows:unknown[][]=[['Scenario ID','Title','Target day','Demand','Recommended doctors','Decision','Created by','Created at']];
@@ -241,47 +241,47 @@ export default function App(){
   function downloadReport(){if(!selected)return;doAction(async expected=>{const r=isPreview?selected:await request<object>('/reports/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`dss-report-${selected.id.slice(0,8)}.json`;a.click();URL.revokeObjectURL(url);setReportOpen(true)});}
   if(showLogin)return <StaffLogin onLogin={login} onBack={publicPreview}/>;
   const nav:[Tab,string,ReactNode][]=[
-    ['overview','Tổng quan điều hành',<BarChart3 size={18}/>],
-    ['scenario','Dự báo & mô phỏng',<GitBranch size={18}/>],
+    ['overview','Operations Overview',<BarChart3 size={18}/>],
+    ['scenario','Forecast & Simulation',<GitBranch size={18}/>],
     ['capacity','Capacity Planning Lab',<SlidersHorizontal size={18}/>],
-    ['shifts','Phân bổ bác sĩ-ca',<CalendarClock size={18}/>],
-    ['ai','Trợ lý phân tích',<BrainCircuit size={18}/>],
+    ['shifts','Shift Allocation',<CalendarClock size={18}/>],
+    ['ai','AI Advisor',<BrainCircuit size={18}/>],
     ...(!isVisitor?[
-      ['studies','Hồ sơ phân tích & duyệt',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode],
-      ['history','Lịch sử quyết định',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode]
+      ['studies','Analysis & Review',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode],
+      ['history','Decision History',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode]
     ]:[]),
-    ['data','Dữ liệu lượt khám',<Database size={18}/>],
-    ['methodology','Phương pháp & mô hình',<FileText size={18}/>]
+    ['data','Visit History',<Database size={18}/>],
+    ['methodology','Methods & Models',<FileText size={18}/>]
   ];
   const visibleNav=allowedTabs.flatMap(t=>nav.filter(item=>item[0]===t));
   return <div className="app-shell v05">
-    {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Đóng menu" onClick={()=>setSidebarOpen(false)}/>}
+    {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Close menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
       <div className="brand vinmec-brand"><img src="/vinmec-logo.png" alt="Vinmec"/><span><strong>Decision Support System</strong><small>Academic prototype</small></span></div>
-      <div className="side-label">{session.user.role==='DEMO'?'DEMO WORKSPACE':isVisitor?'XEM CÔNG KHAI':session.user.name.toUpperCase()}</div>
-      <nav aria-label="Các phân hệ">{visibleNav.map(([k,label,icon])=>
+      <div className="side-label">{session.user.role==='DEMO'?'DEMO WORKSPACE':isVisitor?'PUBLIC ACCESS':session.user.name.toUpperCase()}</div>
+      <nav aria-label="Modules">{visibleNav.map(([k,label,icon])=>
         <button key={k} className={'nav-item '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} onClick={()=>navigate(k)} type="button">{icon}<span>{label}</span></button>
       )}</nav>
       <div className="side-spacer"/>
-      <div className="side-dataset"><ShieldCheck size={18}/><div><strong>Dữ liệu giả lập</strong></div></div>
+      <div className="side-dataset"><ShieldCheck size={18}/><div><strong>Synthetic data</strong></div></div>
       <div className="side-account">
-        <div className="side-account-info"><span className="avatar"><UserRound size={16}/></span><div><strong>{session.user.name}</strong><small>{isVisitor?'Chế độ xem thử':session.user.role}</small>{!isVisitor&&<small className="side-email" title={session.user.email}>{session.user.email}</small>}</div></div>
-        <button type="button" className="account-action" onClick={switchAccount}><LogOut size={16}/><span>{isVisitor?'Đăng nhập nhân sự':'Đổi vai trò / Đăng xuất'}</span><ArrowRight size={14}/></button>
-        {!isVisitor&&<button type="button" className="public-action" onClick={publicPreview}>Xem công khai</button>}
+        <div className="side-account-info"><span className="avatar"><UserRound size={16}/></span><div><strong>{session.user.name}</strong><small>{isVisitor?'Public preview':session.user.role}</small>{!isVisitor&&<small className="side-email" title={session.user.email}>{session.user.email}</small>}</div></div>
+        <button type="button" className="account-action" onClick={switchAccount}><LogOut size={16}/><span>{isVisitor?'Staff sign-in':'Switch role / Sign out'}</span><ArrowRight size={14}/></button>
+        {!isVisitor&&<button type="button" className="public-action" onClick={publicPreview}>Public preview</button>}
       </div>
     </aside>
     <div className="workspace">
-      <header className="topbar"><div className="breadcrumb">INS3070 <ChevronRight size={13}/> <strong>Hệ thống hỗ trợ quyết định</strong></div>
-        <div className="top-actions"><span className="dss-tag blue">Dữ liệu giả lập</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Đăng nhập':'Đổi tài khoản'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Đóng menu':'Mở menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
+      <header className="topbar"><div className="breadcrumb">INS3070 <ChevronRight size={13}/> <strong>Decision Support System</strong></div>
+        <div className="top-actions"><span className="dss-tag blue">Synthetic data</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Sign in':'Switch account'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Close menu':'Open menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
       </header>
       <main className="main" key={tab}><div className="page-head"><div>
-        <h1>{tab==='overview'?'Điều hành khám ngoại trú':tab==='scenario'?'Dự báo & phân bổ nguồn lực':tab==='capacity'?'Capacity Planning Lab':tab==='shifts'?'Phân bổ nguồn lực theo ca':tab==='studies'?'Hồ sơ phân tích & phê duyệt':tab==='history'?'Hồ sơ quyết định':tab==='ai'?'Trợ lý phân tích':tab==='data'?'Dữ liệu lượt khám':'Phương pháp & mô hình'}</h1>
-        </div><Pill kind="info">{isVisitor?'XEM THỬ':session.user.role}</Pill></div>
+        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Forecast & Resource Simulation':tab==='capacity'?'Capacity Planning Lab':tab==='shifts'?'Shift Allocation':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
+        </div><Pill kind="info">{isVisitor?'PREVIEW':session.user.role}</Pill></div>
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
   {session.user.role!=='ADMIN'&&tab==='overview'&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
   {tab==='overview'&&<OperationsDashboard summary={summary} quality={forecastQuality} scenarios={scenarios} isVisitor={isVisitor}
     onScenario={()=>navigate('scenario')} onHistory={()=>navigate('history')}
-    onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Đã cập nhật dữ liệu từ backend.');})}
+    onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
   {tab==='capacity'&&<CapacityPlanningLab department={summary?.department??null} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
@@ -295,48 +295,48 @@ export default function App(){
     onClear={()=>setAiMessages([])}
     onScenario={()=>navigate('scenario')} onLogin={switchAccount}/>}
   {tab==='scenario'&&<div className="two-col"><div className="left-stack"><form className="card panel" onSubmit={runScenario}>
-    <div className="panel-head"><div><h2>Lập kế hoạch nguồn lực</h2><p className="muted">Weekday Mean (4) · Moving Average (7) · What-if Analysis</p></div><CalendarClock size={19} className="muted"/></div>
+    <div className="panel-head"><div><h2>Resource Planning</h2><p className="muted">Weekday Mean (4) · Moving Average (7) · What-if Analysis</p></div><CalendarClock size={19} className="muted"/></div>
     <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
       <div className="field-grid">
-        <div className="fullfield micro">1 · THÔNG TIN KỊCH BẢN</div>
-        <label className="field fullfield">Tên kịch bản<input value={title} maxLength={100} onChange={e=>setTitle(e.target.value)} required/></label>
-        <label className="field fullfield">{demandSource==='history'?'Ngày cần dự báo':'Ngày áp dụng phương án'}<input type="date" value={targetDay} onChange={e=>{setForecast(null);setForecastError('');setTargetDay(e.target.value)}} required/></label>
-        <div className="fullfield micro">2 · XÁC ĐỊNH NHU CẦU KHÁM</div>
-        <label className="field fullfield">Nguồn nhu cầu cơ sở<select value={demandSource} onChange={e=>changeDemandSource(e.target.value as 'history'|'manual')}><option value="history">Để hệ thống dự báo từ lịch sử</option><option value="manual">Tôi đã có số lượt khám dự kiến</option></select></label>
+        <div className="fullfield micro">1 · SCENARIO DETAILS</div>
+        <label className="field fullfield">Scenario name<input value={title} maxLength={100} onChange={e=>setTitle(e.target.value)} required/></label>
+        <label className="field fullfield">{demandSource==='history'?'Forecast date':'Planning date'}<input type="date" value={targetDay} onChange={e=>{setForecast(null);setForecastError('');setTargetDay(e.target.value)}} required/></label>
+        <div className="fullfield micro">2 · DEMAND INPUT</div>
+        <label className="field fullfield">Baseline demand source<select value={demandSource} onChange={e=>changeDemandSource(e.target.value as 'history'|'manual')}><option value="history">Forecast from historical data</option><option value="manual">Enter expected visits manually</option></select></label>
         {demandSource==='history'?<div className="forecast-result fullfield">
-          {forecastReady&&forecast?<><div role="status"><strong>Nhu cầu dự báo: {forecast.predictedVisits} lượt khám</strong><small>Mô hình: {forecast.model==='WEEKDAY_MEAN_4'?'Weekday Mean (4)':'Moving Average (7)'} · {forecast.trainingDays} ngày dữ liệu</small></div><ForecastEvidence forecast={forecast}/></>:forecastError?<><strong>{forecastError}</strong><button type="button" className="secondary" onClick={()=>{setForecastError('');setForecastLoading(true);setHistoryVersion(v=>v+1)}}>Thử lại dự báo</button></>:<small>{targetDay?'Đang lấy dự báo từ lịch sử…':'Chọn ngày để lấy dự báo.'}</small>}
-        </div>:<label className="field fullfield">Lượt khám cơ sở<input type="number" min={0} max={100000} step={1} required value={Number.isFinite(baseline)?baseline:''} onChange={e=>setBaseline(e.target.value===''?NaN:Number(e.target.value))}/></label>}
-        <div className="fullfield micro">3 · ĐIỀU CHỈNH TÌNH HUỐNG</div>
-        <label className="field fullfield">Giả định nhu cầu tăng / giảm <span className="range-value">{growth>0?'+':''}{growth}%</span><input type="range" min={-50} max={100} step={1} value={growth} onChange={e=>setGrowth(Number(e.target.value))}/><div className="range-hints"><span>-50%</span><span>+100%</span></div></label>
+          {forecastReady&&forecast?<><div role="status"><strong>Forecast demand: {forecast.predictedVisits} visits</strong><small>Model: {forecast.model==='WEEKDAY_MEAN_4'?'Weekday Mean (4)':'Moving Average (7)'} · {forecast.trainingDays} days of data</small></div><ForecastEvidence forecast={forecast}/></>:forecastError?<><strong>{forecastError}</strong><button type="button" className="secondary" onClick={()=>{setForecastError('');setForecastLoading(true);setHistoryVersion(v=>v+1)}}>Retry forecast</button></>:<small>{targetDay?'Forecasting from history…':'Select a forecast date.'}</small>}
+        </div>:<label className="field fullfield">Baseline visits<input type="number" min={0} max={100000} step={1} required value={Number.isFinite(baseline)?baseline:''} onChange={e=>setBaseline(e.target.value===''?NaN:Number(e.target.value))}/></label>}
+        <div className="fullfield micro">3 · WHAT-IF ADJUSTMENT</div>
+        <label className="field fullfield">Demand change <span className="range-value">{growth>0?'+':''}{growth}%</span><input type="range" min={-50} max={100} step={1} value={growth} onChange={e=>setGrowth(Number(e.target.value))}/><div className="range-hints"><span>-50%</span><span>+100%</span></div></label>
       </div>
-      <div className="estimate"><span>Nhu cầu cần đáp ứng</span><strong>{forecastReady&&Number.isFinite(projectedDemand)?projectedDemand+' lượt':'—'}</strong></div>
-      {forecastReady&&Number.isFinite(projectedDemand)&&<p className="tiny muted">{effectiveBaseline} lượt cơ sở {growth>=0?'+':'−'} {Math.abs(projectedDemand-effectiveBaseline)} lượt điều chỉnh.</p>}
-      <button type="submit" className="primary" disabled={busy||!canAnalyze}>{busy?<Loader2 size={16} className="spin"/>:null} Phân tích phương án <ArrowRight size={16}/></button>
+      <div className="estimate"><span>Projected demand</span><strong>{forecastReady&&Number.isFinite(projectedDemand)?projectedDemand+' visits':'—'}</strong></div>
+      {forecastReady&&Number.isFinite(projectedDemand)&&<p className="tiny muted">{effectiveBaseline} baseline visits {growth>=0?'+':'−'} {Math.abs(projectedDemand-effectiveBaseline)} adjusted visits.</p>}
+      <button type="submit" className="primary" disabled={busy||!canAnalyze}>{busy?<Loader2 size={16} className="spin"/>:null} Analyze options <ArrowRight size={16}/></button>
       
     </fieldset>
-  </form><HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setForecastError('');setHistoryVersion(v=>v+1);await refresh(token,expected);const updated=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(updated);}}/><article className="card panel assumptions"><h2>Nhân sự & phòng khám</h2><div className="definition"><span>Bác sĩ đang bố trí</span><strong>{summary?.department.activeDoctors||'—'}</strong></div><div className="definition"><span>Bác sĩ có thể huy động</span><strong>{summary?.department.availableDoctors||'—'}</strong></div><div className="definition"><span>Phòng khám khả dụng</span><strong>{summary?.department.rooms||'—'}</strong></div><div className="definition"><span>Lượt khám / bác sĩ / ngày</span><strong>{summary?.department.visitsPerDoctor||'—'}</strong></div><div className="definition"><span>Chi phí mỗi bác sĩ bổ sung</span><strong>{summary?money(summary.department.extraDoctorCost):'—'}</strong></div></article></div>
-  <div className="right-stack">{selected?<><article className="card panel analysis" key={selected.id+selected.createdAt}><div className="panel-head"><div><div className="micro">KẾT QUẢ PHÂN TÍCH & ĐỀ XUẤT</div><h2>{selected.title}</h2><p className="muted">Nhu cầu {selected.demand} lượt · {selected.targetDay.slice(0,10)}</p></div><Pill kind={selected.decision?.action==='APPROVED'?'good':selected.decision?.action==='REJECTED'?'bad':'neutral'}>{resultStale?'CẦN TÍNH LẠI':isPreview?'CHƯA LƯU':selected.decision?.action==='APPROVED'?'ĐÃ DUYỆT':selected.decision?.action==='REJECTED'?'ĐÃ TỪ CHỐI':'CHỜ PHÊ DUYỆT'}</Pill></div>
-  {resultStale&&<p className="alert error" role="status">Thông số đã thay đổi. Kết quả bên dưới thuộc lần phân tích trước; hãy bấm Phân tích phương án để cập nhật.</p>}
-  <div className="recommendation"><ShieldCheck size={19}/><div><strong>{selected.recommendation.recommended?selected.recommendation.recommended.doctors===selected.assumptions.currentDoctors?'Giữ nguyên '+selected.assumptions.currentDoctors+' bác sĩ':'Đề xuất '+selected.recommendation.recommended.doctors+' bác sĩ':'Chưa có phương án hợp lệ'}</strong><p>{selected.recommendation.recommended?selected.recommendation.recommended.gap?'Vẫn thiếu '+selected.recommendation.recommended.gap+' lượt theo giả định.':'Đủ công suất theo giả định; dư '+selected.recommendation.recommended.surplus+' lượt, chi phí bổ sung '+money(selected.recommendation.recommended.addedCostVnd)+'.':'Kiểm tra lại giới hạn nhân sự và phòng khám.'}</p></div></div>
-  <div className="table-wrap"><table><thead><tr><th>Bác sĩ</th><th>Công suất</th><th>Thiếu</th><th>Chi phí thêm</th><th>Trạng thái</th></tr></thead><tbody>{selected.alternatives.map(a=><tr key={a.doctors} className={a.doctors===selected.recommendation.recommended?.doctors?'highlight-row':''}><td><strong>{a.doctors}</strong>{a.doctors===selected.recommendation.recommended?.doctors&&<span className="subcell">Đề xuất</span>}</td><td>{a.capacity}</td><td className={a.gap?'red':'green'}>{a.gap}</td><td>{money(a.addedCostVnd)}</td><td><Pill kind={!a.eligible?'bad':a.servesDemand?'good':'neutral'}>{!a.eligible?'Vượt giới hạn':a.servesDemand?'Đủ công suất':'Thiếu công suất'}</Pill></td></tr>)}</tbody></table></div><ScenarioCapacityChart alternatives={selected.alternatives} demand={selected.demand} recommendedDoctors={selected.recommendation.recommended?.doctors??null}/><details className="method"><summary>Mô hình: Weighted Scoring</summary><p>{selected.recommendation.criteria}</p></details><div className="button-row">{isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&<button className="primary" type="button" disabled={busy||!canSave} onClick={()=>void saveScenario()}><ClipboardCheck size={15}/> Lưu kịch bản phân tích</button>}<button className="secondary" type="button" disabled={busy||resultStale} onClick={downloadReport}><FileText size={15}/> Xuất JSON</button></div>
-  {isPreview&&<p className="tiny muted">{isVisitor?'Bản xem thử công khai không lưu. Đăng nhập nhân sự để lưu.':session.user.role==='ADMIN'?'Admin chỉ được tính thử, không được lưu hoặc duyệt.':'Lưu kịch bản để trình quản lý xem xét. Hệ thống sẽ tính lại khi lưu.'}</p>}
-  {reportOpen&&<small className="muted">{isPreview?'Đã xuất kết quả tính thử, chưa lưu.':'Đã xuất báo cáo từ kịch bản đã lưu.'}</small>}</article>
-  {!isPreview&&!resultStale&&<article className="card panel"><h2>Quyết định của quản lý</h2>{selected.decision?<div className="decision-record"><Pill kind={selected.decision.action==='APPROVED'?'good':'bad'}>{selected.decision.action}</Pill><p>{selected.decision.rationale}</p><small>Recorded by {selected.decision.actor?.name||'Manager'} · {new Date(selected.decision.createdAt).toLocaleString()}</small></div>:<><p className="muted">{isVisitor?'Bạn đang xem thử. Đăng nhập Manager để lưu và phê duyệt.':'Manager hoặc Demo được phê duyệt / từ chối. Quyết định chỉ lưu một lần.'}</p><label className="field">Phương án cần phê duyệt<select value={selectedDoctors} onChange={e=>setSelectedDoctors(Number(e.target.value))}>{selected.alternatives.filter(a=>a.eligible).map(a=><option key={a.doctors} value={a.doctors}>{a.doctors} doctors · {a.capacity} visits</option>)}</select></label><label className="field">Lý do ra quyết định<textarea value={rationale} maxLength={500} minLength={10} rows={3} onChange={e=>setRationale(e.target.value)}/></label><div className="button-row"><button className="secondary danger" type="button" onClick={()=>decide('REJECTED')} disabled={busy||!canApprove}>Từ chối</button><button className="primary" onClick={()=>decide('APPROVED')} disabled={busy||!canApprove||!selected.alternatives.some(a=>a.eligible)}>Phê duyệt phương án</button></div></>}</article>}
-  {!resultStale&&(!isPreview||isVisitor)&&<details className="card panel ai-advisor optional-advisor"><summary><Sparkles size={17}/><span>Tư vấn bổ sung</span><small>Tùy chọn</small></summary><div className="advisor-body">
-    <div className="panel-head"><p className="muted">Mô hình: LLM Advisory</p>{allowedTabs.includes('ai')&&<button type="button" className="secondary" onClick={()=>navigate('ai')}>Mở trợ lý <ArrowRight size={14}/></button>}</div>
-    <div className="ai-status"><span className={'dss-tag '+(isVisitor?'neutral':aiStatus?.configured?'good':'warn')}>{isVisitor?'Giải thích công khai':aiStatus?.configured?'AI đã được cấu hình':'Chưa xác nhận API key'}</span>{aiStatus?.configured&&<small>{aiStatus.remaining}/{aiStatus.dailyLimit} lượt giải thích AI còn lại trong ngày (toàn hệ thống)</small>}</div>
-    <label className="field">Bạn muốn kiểm tra điều gì?<textarea rows={2} value={question} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>
-    <div className="ai-question-row">{['Có nguy cơ thiếu công suất không?','Đánh đổi giữa chi phí và nhân sự thế nào?','Cần xác minh gì trước khi phê duyệt?'].map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>setQuestion(q)}>{q}</button>)}</div>
-    <button type="button" className="primary" disabled={busy} onClick={generateInsight}><Sparkles size={15}/>{busy?'Đang phân tích…':isVisitor?'Xem giải thích miễn phí':'Phân tích bằng AI / dự phòng'}</button>
-    {insight&&<div className="insight" aria-live="polite"><div className="insight-head"><Pill kind={insight.source==='OPENAI'?'info':'neutral'}>{insight.source==='OPENAI'?'OpenAI · chỉ giải thích':'Hệ thống · dự phòng có kiểm chứng'}</Pill>{insight.reason&&<small>{insight.reason}</small>}</div>
+  </form><HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setForecastError('');setHistoryVersion(v=>v+1);await refresh(token,expected);const updated=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(updated);}}/><article className="card panel assumptions"><h2>Staffing & Clinic Rooms</h2><div className="definition"><span>Current doctors</span><strong>{summary?.department.activeDoctors||'—'}</strong></div><div className="definition"><span>Available doctors</span><strong>{summary?.department.availableDoctors||'—'}</strong></div><div className="definition"><span>Available rooms</span><strong>{summary?.department.rooms||'—'}</strong></div><div className="definition"><span>Visits / doctor / day</span><strong>{summary?.department.visitsPerDoctor||'—'}</strong></div><div className="definition"><span>Cost per additional doctor</span><strong>{summary?money(summary.department.extraDoctorCost):'—'}</strong></div></article></div>
+  <div className="right-stack">{selected?<><article className="card panel analysis" key={selected.id+selected.createdAt}><div className="panel-head"><div><div className="micro">RESULTS & RECOMMENDATION</div><h2>{selected.title}</h2><p className="muted">Demand {selected.demand} visits · {selected.targetDay.slice(0,10)}</p></div><Pill kind={selected.decision?.action==='APPROVED'?'good':selected.decision?.action==='REJECTED'?'bad':'neutral'}>{resultStale?'RECALCULATE':isPreview?'UNSAVED':selected.decision?.action==='APPROVED'?'APPROVED':selected.decision?.action==='REJECTED'?'REJECTED':'PENDING'}</Pill></div>
+  {resultStale&&<p className="alert error" role="status">Inputs changed. Recalculate to refresh the results.</p>}
+  <div className="recommendation"><ShieldCheck size={19}/><div><strong>{selected.recommendation.recommended?selected.recommendation.recommended.doctors===selected.assumptions.currentDoctors?'Retain '+selected.assumptions.currentDoctors+' doctors':'Recommended '+selected.recommendation.recommended.doctors+' doctors':'No feasible option'}</strong><p>{selected.recommendation.recommended?selected.recommendation.recommended.gap?'Shortfall: '+selected.recommendation.recommended.gap+' visits under current assumptions.':'Demand covered; spare capacity: '+selected.recommendation.recommended.surplus+' visits; additional cost '+money(selected.recommendation.recommended.addedCostVnd)+'.':'Review staffing and room limits.'}</p></div></div>
+  <div className="table-wrap"><table><thead><tr><th>Doctors</th><th>Capacity</th><th>Shortfall</th><th>Added cost</th><th>Status</th></tr></thead><tbody>{selected.alternatives.map(a=><tr key={a.doctors} className={a.doctors===selected.recommendation.recommended?.doctors?'highlight-row':''}><td><strong>{a.doctors}</strong>{a.doctors===selected.recommendation.recommended?.doctors&&<span className="subcell">Recommended</span>}</td><td>{a.capacity}</td><td className={a.gap?'red':'green'}>{a.gap}</td><td>{money(a.addedCostVnd)}</td><td><Pill kind={!a.eligible?'bad':a.servesDemand?'good':'neutral'}>{!a.eligible?'Infeasible':a.servesDemand?'Demand covered':'Capacity shortfall'}</Pill></td></tr>)}</tbody></table></div><ScenarioCapacityChart alternatives={selected.alternatives} demand={selected.demand} recommendedDoctors={selected.recommendation.recommended?.doctors??null}/><details className="method"><summary>Model: Weighted Scoring</summary><p>{selected.recommendation.criteria}</p></details><div className="button-row">{isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&<button className="primary" type="button" disabled={busy||!canSave} onClick={()=>void saveScenario()}><ClipboardCheck size={15}/> Save scenario</button>}<button className="secondary" type="button" disabled={busy||resultStale} onClick={downloadReport}><FileText size={15}/> Export JSON</button></div>
+  {isPreview&&<p className="tiny muted">{isVisitor?'Public preview · Sign in to save.':session.user.role==='ADMIN'?'Admin can preview only; saving and approval are restricted.':'Save for review; results are recalculated on save.'}</p>}
+  {reportOpen&&<small className="muted">{isPreview?'Unsaved preview exported.':'Saved scenario exported.'}</small>}</article>
+  {!isPreview&&!resultStale&&<article className="card panel"><h2>Management Decision</h2>{selected.decision?<div className="decision-record"><Pill kind={selected.decision.action==='APPROVED'?'good':'bad'}>{selected.decision.action}</Pill><p>{selected.decision.rationale}</p><small>Recorded by {selected.decision.actor?.name||'Manager'} · {new Date(selected.decision.createdAt).toLocaleString()}</small></div>:<><p className="muted">{isVisitor?'Preview only. Sign in as Manager to save and approve.':'Manager or Demo can approve or reject once.'}</p><label className="field">Option for approval<select value={selectedDoctors} onChange={e=>setSelectedDoctors(Number(e.target.value))}>{selected.alternatives.filter(a=>a.eligible).map(a=><option key={a.doctors} value={a.doctors}>{a.doctors} doctors · {a.capacity} visits</option>)}</select></label><label className="field">Decision rationale<textarea value={rationale} maxLength={500} minLength={10} rows={3} onChange={e=>setRationale(e.target.value)}/></label><div className="button-row"><button className="secondary danger" type="button" onClick={()=>decide('REJECTED')} disabled={busy||!canApprove}>Reject</button><button className="primary" onClick={()=>decide('APPROVED')} disabled={busy||!canApprove||!selected.alternatives.some(a=>a.eligible)}>Approve option</button></div></>}</article>}
+  {!resultStale&&(!isPreview||isVisitor)&&<details className="card panel ai-advisor optional-advisor"><summary><Sparkles size={17}/><span>Additional Advisory</span><small>Optional</small></summary><div className="advisor-body">
+    <div className="panel-head"><p className="muted">Model: LLM Advisory</p>{allowedTabs.includes('ai')&&<button type="button" className="secondary" onClick={()=>navigate('ai')}>Open advisor <ArrowRight size={14}/></button>}</div>
+    <div className="ai-status"><span className={'dss-tag '+(isVisitor?'neutral':aiStatus?.configured?'good':'warn')}>{isVisitor?'Public explanation':aiStatus?.configured?'AI configured':'API key not confirmed'}</span>{aiStatus?.configured&&<small>{aiStatus.remaining}/{aiStatus.dailyLimit} AI calls remaining today (system-wide)</small>}</div>
+    <label className="field">What would you like to assess?<textarea rows={2} value={question} maxLength={400} onChange={e=>setQuestion(e.target.value)}/></label>
+    <div className="ai-question-row">{['Is there a capacity shortfall risk?','What are the staffing and cost trade-offs?','What should be verified before approval?'].map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>setQuestion(q)}>{q}</button>)}</div>
+    <button type="button" className="primary" disabled={busy} onClick={generateInsight}><Sparkles size={15}/>{busy?'Analyzing…':isVisitor?'View explanation':'Run advisory'}</button>
+    {insight&&<div className="insight" aria-live="polite"><div className="insight-head"><Pill kind={insight.source==='OPENAI'?'info':'neutral'}>{insight.source==='OPENAI'?'OpenAI · Advisory':'DSS · Rule-based fallback'}</Pill>{insight.reason&&<small>{insight.reason}</small>}</div>
       <div className="ai-output">{insight.text.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}</div>
-      {insight.evidence&&<div className="ai-evidence"><strong>Số liệu từ DSS</strong><span>Nhu cầu: {insight.evidence.demand} lượt · Phương án: {insight.evidence.recommended?.doctors??'—'} bác sĩ</span><details className="method"><summary>Giới hạn dữ liệu</summary>{insight.evidence.warnings.map((w,i)=><small key={i}>{w}</small>)}</details></div>}
+      {insight.evidence&&<div className="ai-evidence"><strong>DSS evidence</strong><span>Demand: {insight.evidence.demand} visits · Option: {insight.evidence.recommended?.doctors??'—'} doctors</span><details className="method"><summary>Data limitations</summary>{insight.evidence.warnings.map((w,i)=><small key={i}>{w}</small>)}</details></div>}
       </div>}
   </div></details>}
-</>:<article className="card panel empty-state"><Activity size={40}/><h2>Chưa có kết quả phân tích</h2><p>Chọn ngày, xác định nhu cầu và bấm Phân tích phương án.</p></article>}</div></div>}
-  {tab==='history'&&<div className="card panel"><div className="panel-head history-heading"><div><h2>Danh sách kịch bản đã lưu</h2><p className="muted">Chọn kịch bản để xem lại kết quả và quyết định.</p></div><button className="secondary" type="button" onClick={exportHistoryCsv} disabled={!filteredScenarios.length}><Download size={15}/> Export CSV</button></div>
-  <div className="history-toolbar"><label className="history-search"><Search size={16}/><input aria-label="Tìm kịch bản" value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Tìm tên, ngày hoặc người tạo…" /></label><label className="history-filter"><Filter size={16}/><select aria-label="Lọc trạng thái quyết định" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="ALL">Tất cả</option><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Từ chối</option></select></label><span className="history-count">{filteredScenarios.length} / {scenarios.length} scenarios</span></div>
-  {filteredScenarios.length?<div className="table-wrap"><table><thead><tr><th>Kịch bản</th><th>Ngày áp dụng</th><th>Nhu cầu</th><th>Người tạo</th><th>Quyết định</th></tr></thead><tbody>{filteredScenarios.map(s=><tr className="click-row" onClick={()=>selectScenario(s)} key={s.id}><td><strong>{s.title}</strong><span className="subcell">{s.id.slice(0,8)}</span></td><td>{s.targetDay.slice(0,10)}</td><td>{s.demand}</td><td>{s.author?.name||'—'}</td><td><Pill kind={s.decision?.action==='APPROVED'?'good':s.decision?.action==='REJECTED'?'bad':'neutral'}>{s.decision?.action||'PENDING'}</Pill></td></tr>)}</tbody></table></div>:<div className="empty">{scenarios.length?'Không có kịch bản phù hợp.':'Chưa có kịch bản đã lưu.'}</div>}</div>}
-  {tab==='methodology'&&<><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Phạm vi và phương pháp chi tiết</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Vinmec infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Vinmec pilot.</p></div></div></article></div></details></>}
-  </main><footer>INS3070 · Nguyên mẫu học thuật độc lập · Không phải hệ thống chính thức của Vinmec</footer></div></div>
+</>:<article className="card panel empty-state"><Activity size={40}/><h2>No analysis yet</h2><p>Set demand and run analysis.</p></article>}</div></div>}
+  {tab==='history'&&<div className="card panel"><div className="panel-head history-heading"><div><h2>Saved Scenarios</h2><p className="muted">Select a scenario to review results.</p></div><button className="secondary" type="button" onClick={exportHistoryCsv} disabled={!filteredScenarios.length}><Download size={15}/> Export CSV</button></div>
+  <div className="history-toolbar"><label className="history-search"><Search size={16}/><input aria-label="Search scenarios" value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Search name, date or author…" /></label><label className="history-filter"><Filter size={16}/><select aria-label="Filter decision status" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="ALL">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Reject</option></select></label><span className="history-count">{filteredScenarios.length} / {scenarios.length} scenarios</span></div>
+  {filteredScenarios.length?<div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Planning date</th><th>Demand</th><th>Author</th><th>Decision</th></tr></thead><tbody>{filteredScenarios.map(s=><tr className="click-row" onClick={()=>selectScenario(s)} key={s.id}><td><strong>{s.title}</strong><span className="subcell">{s.id.slice(0,8)}</span></td><td>{s.targetDay.slice(0,10)}</td><td>{s.demand}</td><td>{s.author?.name||'—'}</td><td><Pill kind={s.decision?.action==='APPROVED'?'good':s.decision?.action==='REJECTED'?'bad':'neutral'}>{s.decision?.action||'PENDING'}</Pill></td></tr>)}</tbody></table></div>:<div className="empty">{scenarios.length?'No matching scenarios.':'No saved scenarios.'}</div>}</div>}
+  {tab==='methodology'&&<><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Scope and methodology</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Vinmec infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Vinmec pilot.</p></div></div></article></div></details></>}
+  </main><footer>INS3070 · Independent academic prototype · Not an official Vinmec system</footer></div></div>
 }

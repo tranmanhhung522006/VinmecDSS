@@ -90,9 +90,9 @@ export function compareForecastModels(input:DailyDemand[],targetDay:Date):Foreca
       model:preferred.model
     },
     warnings:[
-      'Các mô hình chỉ được so sánh trên cùng một chuỗi dữ liệu tổng hợp giả lập, không phải kết quả đánh giá thực tế tại bệnh viện.',
-      'Biên độ sai số là phân vị 90% sai số tuyệt đối kiểm tra lịch sử, không phải khoảng dự báo có bảo đảm mức tin cậy.',
-      'Mô hình chưa xét ngày lễ, mùa vụ dài hạn, chuyên khoa, mức độ bệnh hoặc thay đổi chính sách đặt lịch.'
+      'Models are compared on the same synthetic aggregate series, not actual hospital outcomes.',
+      'The error envelope uses the historical 90th percentile absolute error, not a calibrated prediction interval.',
+      'Models exclude holidays, long-term seasonality, specialties, severity and booking-policy changes.'
     ],synthetic:true
   };
 }

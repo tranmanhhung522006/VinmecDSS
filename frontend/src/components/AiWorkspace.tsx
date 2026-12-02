@@ -10,70 +10,70 @@ type Props={
   onScenario:()=>void;onLogin:()=>void;onClear:()=>void;
 };
 const presetQuestions=[
-  'Nếu nhu cầu tăng thêm 20% thì cần bao nhiêu bác sĩ?',
-  'Phương án nào cân bằng chi phí và công suất?',
-  'Nguy cơ quá tải lớn nhất trong kịch bản này?',
-  'Tạo bản nhận định ngắn cho Manager trước khi duyệt.'
+  'If demand increases by 20%, how many doctors are needed?',
+  'Which option balances cost and capacity?',
+  'What is the main overload risk in this scenario?',
+  'Summarize the scenario for manager review.'
 ];
 const reasonText:Record<string,string>={
-  NOT_CONFIGURED:'Chưa cấu hình OPENAI_API_KEY trên backend.',
-  DISABLED:'Tác vụ AI đã bị tắt theo giới hạn cấu hình.',
-  LIMIT_REACHED:'Đã đạt giới hạn lượt gọi AI.',
-  MODEL_UNAVAILABLE:'API hoặc mô hình AI không phản hồi.',
-  UNVERIFIED_RESPONSE:'Phản hồi AI không hợp lệ; DSS đã chuyển sang giải thích có kiểm chứng.',
-  RULE_BASED:'Giải thích theo thuật toán và dữ liệu DSS.',
-  MODEL_RESPONSE:'OpenAI đã phản hồi trong giới hạn bằng chứng.',
-  PUBLIC_PREVIEW:'Chế độ khách chỉ sử dụng thuật toán và giải thích có kiểm chứng.'
+  NOT_CONFIGURED:'OPENAI_API_KEY is not configured.',
+  DISABLED:'AI is disabled by configuration.',
+  LIMIT_REACHED:'AI call limit reached.',
+  MODEL_UNAVAILABLE:'AI service unavailable.',
+  UNVERIFIED_RESPONSE:'Invalid AI response; using DSS fallback.',
+  RULE_BASED:'DSS rule-based explanation.',
+  MODEL_RESPONSE:'OpenAI explanation based on DSS evidence.',
+  PUBLIC_PREVIEW:'Public preview uses rule-based explanations only.'
 };
-const vn=(n:number)=>new Intl.NumberFormat('vi-VN').format(n);
+const vn=(n:number)=>new Intl.NumberFormat('en-GB').format(n);
 function Preview({data}:{data:AiPreview}){
-  return <div className="ai-simulation" aria-label="Kết quả mô phỏng lại từ DSS">
-    <div className="ai-simulation-head"><Calculator size={17}/><div><strong>Kết quả What-if do DSS tính lại</strong><small>What-if Analysis · Chưa lưu</small></div></div>
+  return <div className="ai-simulation" aria-label="DSS simulation results">
+    <div className="ai-simulation-head"><Calculator size={17}/><div><strong>DSS What-if Results</strong><small>What-if Analysis · Unsaved</small></div></div>
     <div className="ai-simulation-metrics">
-      <div><span>Nhu cầu gốc</span><strong>{vn(data.originalDemand)} lượt</strong></div>
-      <div><span>Nhu cầu mới</span><strong>{vn(data.projectedDemand)} lượt</strong></div>
-      <div><span>Phương án DSS xếp hạng cao nhất</span><strong>{data.recommended?data.recommended.doctors+' bác sĩ':'Chưa có phương án'}</strong></div>
+      <div><span>Original demand</span><strong>{vn(data.originalDemand)} visits</strong></div>
+      <div><span>Projected demand</span><strong>{vn(data.projectedDemand)} visits</strong></div>
+      <div><span>Top-ranked option</span><strong>{data.recommended?data.recommended.doctors+' doctors':'No feasible option'}</strong></div>
     </div>
-    <div className="table-wrap"><table><thead><tr><th>Bác sĩ</th><th>Công suất</th><th>Thiếu</th><th>Chi phí thêm</th><th>Khả thi</th></tr></thead>
+    <div className="table-wrap"><table><thead><tr><th>Doctors</th><th>Capacity</th><th>Shortfall</th><th>Added cost</th><th>Feasible</th></tr></thead>
       <tbody>{data.alternatives.map(a=><tr key={a.doctors} className={a.doctors===data.recommended?.doctors?'highlight-row':''}>
-        <td><strong>{a.doctors}</strong></td><td>{vn(a.capacity)}</td><td>{vn(a.gap)}</td><td>{vn(a.addedCostVnd)} ₫</td><td>{a.eligible?'Có':'Vượt giới hạn'}</td>
+        <td><strong>{a.doctors}</strong></td><td>{vn(a.capacity)}</td><td>{vn(a.gap)}</td><td>{vn(a.addedCostVnd)} ₫</td><td>{a.eligible?'Yes':'Infeasible'}</td>
       </tr>)}</tbody></table></div>
-    {data.requestedOption&&<p className="ai-requested">Phương án nhân sự được hỏi: <strong>{data.requestedOption.doctors} bác sĩ</strong>, công suất {vn(data.requestedOption.capacity)} lượt, {data.requestedOption.eligible?'trong giới hạn':'vượt giới hạn nhân sự hoặc phòng khám'}.</p>}
+    {data.requestedOption&&<p className="ai-requested">Requested staffing option: <strong>{data.requestedOption.doctors} doctors</strong>, capacity {vn(data.requestedOption.capacity)} visits, {data.requestedOption.eligible?'within limits':'exceeds staffing or room limits'}.</p>}
   </div>;
 }
 export default function AiWorkspace({scenarios,selected,messages,status,visitor,busy,question,onQuestion,onChoose,onAnalyze,onScenario,onLogin,onClear}:Props){
   const chosen=selected?.recommendation.recommended;
   return <div className="ai-workspace">
     <section className="ai-hero card"><div className="ai-hero-icon"><BrainCircuit size={28}/></div>
-      <div className="ai-hero-content"><h2>Trợ lý phân tích</h2>
-        <p>Mô hình: LLM Advisory + DSS Engine</p>
+      <div className="ai-hero-content"><h2>AI Advisor</h2>
+        <p>Model: LLM Advisory + DSS Engine</p>
         <div className="ai-hero-status"><span className={'dss-tag '+(visitor?'neutral':status?.configured?'good':'warn')}>
-          {visitor?'Đang dùng bản xem thử (không gọi OpenAI)':status?.configured?'Đã cấu hình dịch vụ tư vấn':'Chưa cấu hình hoặc chưa xác nhận dịch vụ'}
-        </span>{status?.configured&&<small>Hạn mức: {status.remaining}/{status.dailyLimit} lượt model đã ghi nhận trong ngày</small>}</div>
+          {visitor?'Public preview · No OpenAI calls':status?.configured?'AI configured':'AI configuration unconfirmed'}
+        </span>{status?.configured&&<small>Quota: {status.remaining}/{status.dailyLimit} model calls remaining today</small>}</div>
       </div>
     </section>
     
-    <section className="card panel ai-workstation-panel"><div className="panel-head"><div><div className="micro">PHÂN TÍCH KỊCH BẢN</div><h2>Hội thoại</h2></div><Sparkles size={19}/></div>
-      {scenarios.length>0&&!visitor&&<label className="field">Chọn kịch bản đã lưu
+    <section className="card panel ai-workstation-panel"><div className="panel-head"><div><div className="micro">SCENARIO ANALYSIS</div><h2>Conversation</h2></div><Sparkles size={19}/></div>
+      {scenarios.length>0&&!visitor&&<label className="field">Select a saved scenario
         <select value={selected&&scenarios.some(s=>s.id===selected.id)?selected.id:''} onChange={e=>onChoose(e.target.value)}>
-          <option value="" disabled>— Chọn kịch bản —</option>
-          {scenarios.map(s=><option key={s.id} value={s.id}>{s.title} · {s.targetDay.slice(0,10)} · {s.demand} lượt</option>)}
+          <option value="" disabled>— Select scenario —</option>
+          {scenarios.map(s=><option key={s.id} value={s.id}>{s.title} · {s.targetDay.slice(0,10)} · {s.demand} visits</option>)}
         </select></label>}
       {selected?<div className="ai-current-case">
-        <div><small>KỊCH BẢN HIỆN TẠI</small><strong>{selected.title}</strong><span>{selected.targetDay.slice(0,10)}</span></div>
-        <div><small>NHU CẦU GỐC</small><strong>{vn(selected.demand)} lượt</strong></div>
-        <div><small>PHƯƠNG ÁN HIỆN TẠI</small><strong>{chosen?chosen.doctors+' bác sĩ':'Không hợp lệ'}</strong><span>{chosen?'Công suất '+vn(chosen.capacity)+' lượt':'Xem lại nguồn lực'}</span></div>
-      </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>Chưa có kịch bản để phân tích.</strong><p>Tạo và lưu kịch bản (nếu đã đăng nhập) để bắt đầu.</p></div><button type="button" className="primary" onClick={onScenario}>Tạo kịch bản <ArrowRight size={15}/></button></div>}
-      {visitor&&<div className="ai-guest-note"><UserRound size={17}/><span>Khách dùng giải thích theo quy tắc. Đăng nhập để sử dụng dịch vụ AI.</span><button type="button" className="secondary" onClick={onLogin}>Đăng nhập</button></div>}
+        <div><small>CURRENT SCENARIO</small><strong>{selected.title}</strong><span>{selected.targetDay.slice(0,10)}</span></div>
+        <div><small>ORIGINAL DEMAND</small><strong>{vn(selected.demand)} visits</strong></div>
+        <div><small>CURRENT OPTION</small><strong>{chosen?chosen.doctors+' doctors':'Infeasible'}</strong><span>{chosen?'Capacity '+vn(chosen.capacity)+' visits':'Review resources'}</span></div>
+      </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>No scenario selected.</strong><p>Create and save a scenario to begin.</p></div><button type="button" className="primary" onClick={onScenario}>Create scenario <ArrowRight size={15}/></button></div>}
+      {visitor&&<div className="ai-guest-note"><UserRound size={17}/><span>Public preview uses rules. Sign in to access AI.</span><button type="button" className="secondary" onClick={onLogin}>Sign in</button></div>}
       {selected&&<>
-        <div className="ai-conversation" aria-live="polite" aria-label="Hội thoại phân tích AI">
-          {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>Chưa có hội thoại</p></div>}
+        <div className="ai-conversation" aria-live="polite" aria-label="AI analysis conversation">
+          {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>No conversation yet</p></div>}
           {messages.map(m=><article className={'ai-chat-bubble '+(m.role==='user'?'from-user':'from-assistant')} key={m.id}>
-            <div className="ai-chat-name">{m.role==='user'?'Bạn':m.response?.source==='OPENAI'?'OpenAI Operations Advisor':'DSS Advisor · giải thích dự phòng'}</div>
+            <div className="ai-chat-name">{m.role==='user'?'You':m.response?.source==='OPENAI'?'OpenAI Operations Advisor':'DSS Advisor · Rule-based fallback'}</div>
             <div className="ai-chat-text">{m.text.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}</div>
             {m.response&&<div className="ai-chat-metadata">
-              <span className={'dss-tag '+(m.response.source==='OPENAI'?'good':'neutral')}>{m.response.source==='OPENAI'?'OpenAI đã phản hồi':'Không dùng OpenAI'}</span>
-              {m.response.cached&&<span className="ai-cached"><Clock3 size={12}/> Từ bộ nhớ đệm</span>}
+              <span className={'dss-tag '+(m.response.source==='OPENAI'?'good':'neutral')}>{m.response.source==='OPENAI'?'OpenAI response':'Rule-based'}</span>
+              {m.response.cached&&<span className="ai-cached"><Clock3 size={12}/> Cached</span>}
               {m.response.source!=='OPENAI'&&<small>{reasonText[m.response.reason]??m.response.reason}</small>}
             </div>}
             {m.response?.evidence.comparison&&<Preview data={m.response.evidence.comparison}/>}
@@ -81,13 +81,13 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
             {Boolean(m.response?.nextActions.length)&&<div className="ai-next-actions"><Lightbulb size={14}/><span>{m.response?.nextActions.join(' · ')}</span></div>}
           </article>)}
         </div>
-        <label className="field">Câu hỏi tiếp theo<textarea value={question} rows={3} maxLength={600} onChange={e=>onQuestion(e.target.value)} placeholder="Hỏi về rủi ro, chi phí hoặc thử thay đổi nhu cầu..."/></label>
+        <label className="field">Next question<textarea value={question} rows={3} maxLength={600} onChange={e=>onQuestion(e.target.value)} placeholder="Ask about risk, cost or demand changes..."/></label>
         <div className="ai-question-row">{presetQuestions.map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>onQuestion(q)}>{q}</button>)}</div>
         <div className="ai-input-actions"><button type="button" className="primary" disabled={busy||question.trim().length<4} onClick={onAnalyze}>
-          {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?'Đang phân tích…':visitor?'Xem giải thích không dùng AI':'Gửi câu hỏi đến AI'}</button>
-          {messages.length>0&&<button type="button" className="secondary" disabled={busy} onClick={onClear}>Xóa hội thoại hiện tại</button>}
+          {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?'Analyzing…':visitor?'View explanation':'Send question'}</button>
+          {messages.length>0&&<button type="button" className="secondary" disabled={busy} onClick={onClear}>Clear conversation</button>}
         </div>
-        <p className="tiny muted ai-safety"><ShieldCheck size={14}/> Mô phỏng chưa lưu · Manager phê duyệt</p>
+        <p className="tiny muted ai-safety"><ShieldCheck size={14}/> Unsaved simulation · Manager review</p>
       </>}
     </section>
   </div>;

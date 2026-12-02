@@ -11,7 +11,7 @@ type StressOption={doctors:number;coveredCases:number;coveragePercent:number;wor
 type StressCase={demandDeltaPercent:number;productivityDeltaPercent:number;demand:number;visitsPerDoctor:number;baseShortfall:number;robustShortfall:number};
 type Robustness={baseDoctors:number;robustDoctors:number;base:StressOption;robust:StressOption;cases:StressCase[];options:StressOption[];casesEvaluated:number;warnings:string[];method:string};
 type Result={inputs:Inputs&{demand:number;currentDoctors:number};options:Option[];recommended:Option;current:Option|null;sensitivity:{deltaPercent:number;demand:number;doctors:number;planningShortfall:number;addedCostVnd:number}[];warnings:string[];searchSpace:number;method:string;robustness:Robustness;synthetic:true;persisted:false};
-const fmt=(v:number)=>new Intl.NumberFormat('vi-VN').format(v);
+const fmt=(v:number)=>new Intl.NumberFormat('en-GB').format(v);
 const currency=(v:number)=>fmt(v)+' ₫';
 export default function CapacityPlanningLab({department,token,onSaved}:{department:Department|null;token:string;onSaved:()=>void}){
   const [form,setForm]=useState<Inputs>({baselineDemand:200,growthPercent:30,targetUtilizationPercent:100,availableDoctors:10,rooms:10,visitsPerDoctor:30,extraDoctorCost:900000});
@@ -31,7 +31,7 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
   async function evaluate(e?:FormEvent){
     e?.preventDefault();setLoading(true);setError('');
     try{const data=await request<Result>('/public/capacity-lab','POST',form);setResult(data);}
-    catch(err){setResult(null);setError(err instanceof Error?err.message:'Không thể tính mô phỏng.');}
+    catch(err){setResult(null);setError(err instanceof Error?err.message:'Simulation failed.');}
     finally{setLoading(false);}
   }
   function reset(){
@@ -45,9 +45,9 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
     if(!result||!token||saving)return;
     setSaving(true);setError('');
     try{
-      await request('/studies','POST',{kind:'CAPACITY',name:'Capacity Planning · '+result.inputs.demand+' lượt',input:form},token);
+      await request('/studies','POST',{kind:'CAPACITY',name:'Capacity Planning · '+result.inputs.demand+' visits',input:form},token);
       onSaved();
-    }catch(e){setError(e instanceof Error?e.message:'Không thể lưu hồ sơ');}
+    }catch(e){setError(e instanceof Error?e.message:'Unable to save study');}
     finally{setSaving(false);}
   }
   function exportCsv(){
@@ -61,52 +61,52 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
   }
   const projection=Math.round(form.baselineDemand*(1+form.growthPercent/100));
   return <div className="lab-shell">
-    <header className="card lab-intro"><div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div><span className="micro">CAPACITY PLANNING</span><h2>Phòng mô phỏng nguồn lực ngoại trú</h2><p>Mô hình: Integer Enumeration</p></div></div></header>
+    <header className="card lab-intro"><div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div><span className="micro">CAPACITY PLANNING</span><h2>Outpatient Resource Planning</h2><p>Model: Integer Enumeration</p></div></div></header>
     <div className="lab-grid">
       <form className="card panel lab-form" onSubmit={evaluate}>
-        <div className="lab-section-title"><div><div className="micro">01 / ĐẦU VÀO</div><h2>Thiết lập giả định</h2></div><button type="button" className="secondary lab-reset" onClick={reset} disabled={!department||loading}><RefreshCw size={14}/> Đặt lại</button></div>
+        <div className="lab-section-title"><div><div className="micro">01 / INPUTS</div><h2>Planning assumptions</h2></div><button type="button" className="secondary lab-reset" onClick={reset} disabled={!department||loading}><RefreshCw size={14}/> Reset</button></div>
         <div className="lab-fields">
-          <label className="field">Nhu cầu cơ sở (lượt/ngày)<input type="number" min="0" max="100000" step="1" required value={form.baselineDemand} onChange={e=>field('baselineDemand',Number(e.target.value))}/></label>
-          <label className="field">Biến động nhu cầu (%)<input type="number" min="-100" max="300" step="1" required value={form.growthPercent} onChange={e=>field('growthPercent',Number(e.target.value))}/></label>
-          <label className="field">Bác sĩ khả dụng<input type="number" min="1" max="40" step="1" required value={form.availableDoctors} onChange={e=>field('availableDoctors',Number(e.target.value))}/></label>
-          <label className="field">Phòng khám khả dụng<input type="number" min="1" max="40" step="1" required value={form.rooms} onChange={e=>field('rooms',Number(e.target.value))}/></label>
-          <label className="field">Năng suất giả định (lượt/bác sĩ/ngày)<input type="number" min="1" max="200" step="1" required value={form.visitsPerDoctor} onChange={e=>field('visitsPerDoctor',Number(e.target.value))}/></label>
-          <label className="field">Chi phí cho bác sĩ bổ sung (₫)<input type="number" min="0" max="100000000" step="1" required value={form.extraDoctorCost} onChange={e=>field('extraDoctorCost',Number(e.target.value))}/></label>
+          <label className="field">Baseline demand (visits/day)<input type="number" min="0" max="100000" step="1" required value={form.baselineDemand} onChange={e=>field('baselineDemand',Number(e.target.value))}/></label>
+          <label className="field">Demand change (%)<input type="number" min="-100" max="300" step="1" required value={form.growthPercent} onChange={e=>field('growthPercent',Number(e.target.value))}/></label>
+          <label className="field">Available doctors<input type="number" min="1" max="40" step="1" required value={form.availableDoctors} onChange={e=>field('availableDoctors',Number(e.target.value))}/></label>
+          <label className="field">Available rooms<input type="number" min="1" max="40" step="1" required value={form.rooms} onChange={e=>field('rooms',Number(e.target.value))}/></label>
+          <label className="field">Productivity (visits/doctor/day)<input type="number" min="1" max="200" step="1" required value={form.visitsPerDoctor} onChange={e=>field('visitsPerDoctor',Number(e.target.value))}/></label>
+          <label className="field">Cost per additional doctor (₫)<input type="number" min="0" max="100000000" step="1" required value={form.extraDoctorCost} onChange={e=>field('extraDoctorCost',Number(e.target.value))}/></label>
         </div>
-        <label className="field lab-range"><span>Giới hạn sử dụng công suất mục tiêu <strong>{form.targetUtilizationPercent}%</strong></span><input aria-label="Mức sử dụng công suất mục tiêu" type="range" min="50" max="100" step="5" value={form.targetUtilizationPercent} onChange={e=>field('targetUtilizationPercent',Number(e.target.value))}/></label>
-        <div className="lab-preview"><span>Nhu cầu mô phỏng</span><strong>{fmt(projection)} <small>lượt/ngày</small></strong></div>
-        <button type="submit" disabled={loading||!department} className="primary full">{loading?'Đang tính phương án…':'Tính và so sánh tất cả phương án'}<ArrowRight size={16}/></button>
+        <label className="field lab-range"><span>Target utilization limit <strong>{form.targetUtilizationPercent}%</strong></span><input aria-label="Target utilization" type="range" min="50" max="100" step="5" value={form.targetUtilizationPercent} onChange={e=>field('targetUtilizationPercent',Number(e.target.value))}/></label>
+        <div className="lab-preview"><span>Projected demand</span><strong>{fmt(projection)} <small>visits/day</small></strong></div>
+        <button type="submit" disabled={loading||!department} className="primary full">{loading?'Calculating…':'Calculate and compare options'}<ArrowRight size={16}/></button>
         {error&&<p className="lab-error" role="alert">{error}</p>}
       </form>
       <section className="lab-results">
-        {!result?<div className="card lab-empty"><Target size={36}/><h2>Chưa có kết quả phân bổ</h2></div>:<>
-          {token&&<div className="lab-study-action"><span>Kết quả đang ở chế độ mô phỏng, chưa lưu và chưa được phê duyệt.</span><button className="primary" type="button" disabled={saving} onClick={()=>void saveStudy()}>{saving?'Đang lưu…':'Lưu hồ sơ chờ Manager duyệt'}</button></div>}
+        {!result?<div className="card lab-empty"><Target size={36}/><h2>No allocation results</h2></div>:<>
+          {token&&<div className="lab-study-action"><span>Unsaved simulation · Not approved</span><button className="primary" type="button" disabled={saving} onClick={()=>void saveStudy()}>{saving?'Saving…':'Save for review'}</button></div>}
           <div className="lab-metrics">
-            <div className="card"><span><Users size={15}/> Bác sĩ đề xuất</span><strong>{result.recommended.doctors}</strong><small>Giới hạn {Math.min(result.inputs.availableDoctors,result.inputs.rooms)} người</small></div>
-            <div className="card"><span><Activity size={15}/> Công suất kế hoạch</span><strong>{fmt(result.recommended.planningCapacity)}</strong><small>Lượt khám/ngày theo giả định</small></div>
-            <div className="card"><span><ShieldAlert size={15}/> Nhu cầu chưa đáp ứng</span><strong className={result.recommended.planningShortfall?'lab-alert-number':''}>{fmt(result.recommended.planningShortfall)}</strong><small>Lượt vượt công suất mục tiêu</small></div>
-            <div className="card"><span><TrendingUp size={15}/> Chi phí bổ sung</span><strong>{fmt(result.recommended.addedCostVnd)}</strong><small>VND / ngày giả định</small></div>
+            <div className="card"><span><Users size={15}/> Recommended doctors</span><strong>{result.recommended.doctors}</strong><small>Limitations {Math.min(result.inputs.availableDoctors,result.inputs.rooms)} doctors</small></div>
+            <div className="card"><span><Activity size={15}/> Planned capacity</span><strong>{fmt(result.recommended.planningCapacity)}</strong><small>Estimated visits/day</small></div>
+            <div className="card"><span><ShieldAlert size={15}/> Unmet demand</span><strong className={result.recommended.planningShortfall?'lab-alert-number':''}>{fmt(result.recommended.planningShortfall)}</strong><small>Visits above target capacity</small></div>
+            <div className="card"><span><TrendingUp size={15}/> Additional cost</span><strong>{fmt(result.recommended.addedCostVnd)}</strong><small>Estimated VND/day</small></div>
           </div>
           <section className="card panel lab-analysis">
-            <div className="panel-head"><div><div className="micro">02 / PHƯƠNG ÁN</div><h2>Phân bổ công suất</h2><p className="muted">{result.searchSpace} phương án hợp lệ · Integer Enumeration</p></div><button type="button" className="secondary" onClick={exportCsv}><Download size={15}/> CSV</button></div>
-            <div className="lab-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={result.options} margin={{top:10,right:12,left:-16,bottom:0}}><CartesianGrid vertical={false} stroke="#e9edf0"/><XAxis dataKey="doctors" tick={{fontSize:11,fill:'#758796'}} axisLine={false} tickLine={false} label={{value:'Số bác sĩ',position:'insideBottom',offset:-2,fontSize:10}}/><YAxis tick={{fontSize:11,fill:'#758796'}} axisLine={false} tickLine={false}/><Tooltip formatter={v=>fmt(Number(v))+' lượt'}/><Legend wrapperStyle={{fontSize:11,paddingTop:8}}/><Bar animationDuration={550} isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches} dataKey="physicalCapacity" name="Công suất vật lý" fill="#c0cbd3" radius={[3,3,0,0]}/><Bar animationDuration={550} isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches} dataKey="planningCapacity" name="Công suất kế hoạch" fill="#29748a" radius={[3,3,0,0]}/></BarChart></ResponsiveContainer></div>
-            <div className="lab-table-scroll"><table><thead><tr><th>Bác sĩ</th><th>Công suất KH</th><th>Thiếu</th><th>Chi phí tăng</th><th>Đánh giá</th></tr></thead><tbody>{result.options.map(o=><tr key={o.doctors} className={o.recommended?'lab-selected':''}><td><strong>{o.doctors}</strong></td><td>{fmt(o.planningCapacity)}</td><td>{fmt(o.planningShortfall)}</td><td>{currency(o.addedCostVnd)}</td><td>{o.recommended?<span className="lab-status">Ưu tiên</span>:o.coversPlanningTarget?'Đủ':'Thiếu'}</td></tr>)}</tbody></table></div>
+            <div className="panel-head"><div><div className="micro">02 / OPTIONS</div><h2>Capacity Allocation</h2><p className="muted">{result.searchSpace} feasible options · Integer Enumeration</p></div><button type="button" className="secondary" onClick={exportCsv}><Download size={15}/> CSV</button></div>
+            <div className="lab-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={result.options} margin={{top:10,right:12,left:-16,bottom:0}}><CartesianGrid vertical={false} stroke="#e9edf0"/><XAxis dataKey="doctors" tick={{fontSize:11,fill:'#758796'}} axisLine={false} tickLine={false} label={{value:'Doctors',position:'insideBottom',offset:-2,fontSize:10}}/><YAxis tick={{fontSize:11,fill:'#758796'}} axisLine={false} tickLine={false}/><Tooltip formatter={v=>fmt(Number(v))+' visits'}/><Legend wrapperStyle={{fontSize:11,paddingTop:8}}/><Bar animationDuration={550} isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches} dataKey="physicalCapacity" name="Physical capacity" fill="#c0cbd3" radius={[3,3,0,0]}/><Bar animationDuration={550} isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches} dataKey="planningCapacity" name="Planned capacity" fill="#29748a" radius={[3,3,0,0]}/></BarChart></ResponsiveContainer></div>
+            <div className="lab-table-scroll"><table><thead><tr><th>Doctors</th><th>Planned capacity</th><th>Shortfall</th><th>Added cost</th><th>Assessment</th></tr></thead><tbody>{result.options.map(o=><tr key={o.doctors} className={o.recommended?'lab-selected':''}><td><strong>{o.doctors}</strong></td><td>{fmt(o.planningCapacity)}</td><td>{fmt(o.planningShortfall)}</td><td>{currency(o.addedCostVnd)}</td><td>{o.recommended?<span className="lab-status">Recommended</span>:o.coversPlanningTarget?'Covered':'Shortfall'}</td></tr>)}</tbody></table></div>
             
           </section>
-          <section className="card panel lab-analysis"><div className="micro">03 / PHÂN TÍCH ĐỘ NHẠY</div><h2>Nếu nhu cầu thay đổi?</h2><p className="muted">Sensitivity Analysis · 5 mức nhu cầu</p><div className="lab-table-scroll"><table><thead><tr><th>Thay đổi</th><th>Nhu cầu</th><th>Bác sĩ đề xuất</th><th>Thiếu hụt KH</th></tr></thead><tbody>{result.sensitivity.map(s=><tr key={s.deltaPercent}><td>{s.deltaPercent>0?'+':''}{s.deltaPercent}%</td><td>{fmt(s.demand)}</td><td>{s.doctors}</td><td>{fmt(s.planningShortfall)}</td></tr>)}</tbody></table></div></section>
+          <section className="card panel lab-analysis"><div className="micro">03 / SENSITIVITY ANALYSIS</div><h2>Demand sensitivity</h2><p className="muted">Sensitivity Analysis · 5 demand levels</p><div className="lab-table-scroll"><table><thead><tr><th>Change</th><th>Demand</th><th>Recommended doctors</th><th>Planned shortfall</th></tr></thead><tbody>{result.sensitivity.map(s=><tr key={s.deltaPercent}><td>{s.deltaPercent>0?'+':''}{s.deltaPercent}%</td><td>{fmt(s.demand)}</td><td>{s.doctors}</td><td>{fmt(s.planningShortfall)}</td></tr>)}</tbody></table></div></section>
           <section className="card panel lab-analysis lab-robustness">
-            <div className="panel-head"><div><div className="micro">04 / DECISION ROBUSTNESS</div><h2>Độ bền của quyết định trước biến động</h2><p className="muted">Two-factor Stress Testing · ±20% · Không phải xác suất</p></div><span className="dss-tag blue">5 × 5 trường hợp</span></div>
+            <div className="panel-head"><div><div className="micro">04 / DECISION ROBUSTNESS</div><h2>Decision Robustness</h2><p className="muted">Two-factor Stress Testing · ±20% · Not probabilities</p></div><span className="dss-tag blue">5 × 5 cases</span></div>
             <div className="lab-robust-grid">
-              <div className="lab-robust-option"><small>PHƯƠNG ÁN CƠ SỞ · TỐI ƯU CHI PHÍ</small><strong>{result.robustness.base.doctors} bác sĩ</strong><span>Bao phủ {result.robustness.base.coveredCases}/25 trường hợp</span><span>Thiếu cao nhất: <b>{fmt(result.robustness.base.worstPlanningShortfall)} lượt</b></span><span>Chi phí tăng: <b>{currency(result.robustness.base.addedCostVnd)}</b></span></div>
-              <div className="lab-robust-option lab-robust-conservative"><small>PHƯƠNG ÁN THẬN TRỌNG · ƯU TIÊN GIẢM THIẾU HỤT</small><strong>{result.robustness.robust.doctors} bác sĩ</strong><span>Bao phủ {result.robustness.robust.coveredCases}/25 trường hợp</span><span>Thiếu cao nhất: <b>{fmt(result.robustness.robust.worstPlanningShortfall)} lượt</b></span><span>Chi phí tăng: <b>{currency(result.robustness.robust.addedCostVnd)}</b></span></div>
+              <div className="lab-robust-option"><small>BASE OPTION · COST OPTIMIZATION</small><strong>{result.robustness.base.doctors} doctors</strong><span>Coverage {result.robustness.base.coveredCases}/25 cases</span><span>Worst shortfall: <b>{fmt(result.robustness.base.worstPlanningShortfall)} visits</b></span><span>Added cost: <b>{currency(result.robustness.base.addedCostVnd)}</b></span></div>
+              <div className="lab-robust-option lab-robust-conservative"><small>ROBUST OPTION · SHORTFALL REDUCTION</small><strong>{result.robustness.robust.doctors} doctors</strong><span>Coverage {result.robustness.robust.coveredCases}/25 cases</span><span>Worst shortfall: <b>{fmt(result.robustness.robust.worstPlanningShortfall)} visits</b></span><span>Added cost: <b>{currency(result.robustness.robust.addedCostVnd)}</b></span></div>
             </div>
-            <p className="lab-caption">Chênh lệch chi phí bổ sung: {currency(result.robustness.robust.addedCostVnd-result.robustness.base.addedCostVnd)}.</p>
-            <h3 className="lab-subheading">Ma trận thiếu hụt khi giữ nguyên {result.robustness.baseDoctors} bác sĩ cơ sở</h3>
-            <div className="lab-table-scroll"><table className="lab-stress-matrix"><thead><tr><th>Nhu cầu / Năng suất</th>{[-20,-10,0,10,20].map(p=><th key={p}>{p>0?'+':''}{p}%</th>)}</tr></thead><tbody>{[-20,-10,0,10,20].map(d=><tr key={d}><th scope="row">{d>0?'+':''}{d}%</th>{[-20,-10,0,10,20].map(p=>{const row=result.robustness.cases.find(c=>c.demandDeltaPercent===d&&c.productivityDeltaPercent===p);return <td key={p} className={row?.baseShortfall?'lab-stress-alert':'lab-stress-ok'} title={row?'Nhu cầu '+row.demand+' · năng suất '+row.visitsPerDoctor+'/bác sĩ':''}>{row?fmt(row.baseShortfall):'—'}</td>})}</tr>)}</tbody></table></div>
-            <p className="lab-caption">Đơn vị: lượt thiếu công suất</p>
-            <details className="method"><summary>Giới hạn Stress Test</summary><div className="lab-robust-notes">{result.robustness.warnings.map(w=><p key={w}><ShieldAlert size={14}/>{w}</p>)}</div></details>
+            <p className="lab-caption">Additional cost difference: {currency(result.robustness.robust.addedCostVnd-result.robustness.base.addedCostVnd)}.</p>
+            <h3 className="lab-subheading">Shortfall matrix with fixed staffing {result.robustness.baseDoctors} baseline doctors</h3>
+            <div className="lab-table-scroll"><table className="lab-stress-matrix"><thead><tr><th>Demand / Productivity</th>{[-20,-10,0,10,20].map(p=><th key={p}>{p>0?'+':''}{p}%</th>)}</tr></thead><tbody>{[-20,-10,0,10,20].map(d=><tr key={d}><th scope="row">{d>0?'+':''}{d}%</th>{[-20,-10,0,10,20].map(p=>{const row=result.robustness.cases.find(c=>c.demandDeltaPercent===d&&c.productivityDeltaPercent===p);return <td key={p} className={row?.baseShortfall?'lab-stress-alert':'lab-stress-ok'} title={row?'Demand '+row.demand+' · productivity '+row.visitsPerDoctor+'/doctor':''}>{row?fmt(row.baseShortfall):'—'}</td>})}</tr>)}</tbody></table></div>
+            <p className="lab-caption">Unit: unmet visits</p>
+            <details className="method"><summary>Stress test limitations</summary><div className="lab-robust-notes">{result.robustness.warnings.map(w=><p key={w}><ShieldAlert size={14}/>{w}</p>)}</div></details>
           </section>
-          {result.recommended.planningShortfall>0&&<p role="status" className="lab-error">Thiếu {fmt(result.recommended.planningShortfall)} lượt so với công suất kế hoạch.</p>}<details className="card panel method"><summary>Giả định và giới hạn</summary><div className="lab-limitations">{result.warnings.map(w=><p key={w}><ShieldAlert size={15}/>{w}</p>)}</div></details>
+          {result.recommended.planningShortfall>0&&<p role="status" className="lab-error">Shortfall {fmt(result.recommended.planningShortfall)} visits above planned capacity.</p>}<details className="card panel method"><summary>Assumptions and limitations</summary><div className="lab-limitations">{result.warnings.map(w=><p key={w}><ShieldAlert size={15}/>{w}</p>)}</div></details>
         </>}
       </section>
     </div>

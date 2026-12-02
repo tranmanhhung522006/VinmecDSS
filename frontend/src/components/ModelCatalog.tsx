@@ -15,23 +15,23 @@ export default function ModelCatalog(){
   async function load(){
     setLoading(true);setError('');
     try{setData(await request<Catalog>('/public/model-catalog'));}
-    catch(e){setData(null);setError(e instanceof Error?e.message:'Không đọc được danh mục mô hình.');}
+    catch(e){setData(null);setError(e instanceof Error?e.message:'Unable to load model catalog.');}
     finally{setLoading(false);}
   }
   useEffect(()=>{void load();},[]);
   return <section className="card panel model-catalog">
     <div className="panel-head"><div><div className="micro">MODEL MANAGEMENT / GOVERNANCE</div>
-      <h2>Danh mục mô hình DSS</h2>
+      <h2>DSS Model Catalog</h2>
       
-    </div><button type="button" className="secondary" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/> Tải lại</button></div>
-    {loading&&!data&&<p className="muted">Đang đọc metadata mô hình từ backend…</p>}
+    </div><button type="button" className="secondary" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/> Reload</button></div>
+    {loading&&!data&&<p className="muted">Loading model metadata…</p>}
     {error&&<div role="alert" className="alert error">{error}</div>}
     {data&&<>
-      <div className="catalog-banner"><ShieldCheck size={17}/><span><strong>{data.models.length} mô hình / thành phần phân tích</strong> · Dữ liệu tổng hợp giả lập · {data.clinicalUseAllowed?'Được phép sử dụng lâm sàng':'Không được sử dụng trong hoạt động lâm sàng thực tế'}</span></div>
+      <div className="catalog-banner"><ShieldCheck size={17}/><span><strong>{data.models.length} models / analytical components</strong> · Synthetic aggregate data · {data.clinicalUseAllowed?'Approved for clinical use':'Not for clinical use'}</span></div>
       <div className="catalog-grid">{data.models.map(item=><article key={item.id} className="catalog-item">
         <div className="catalog-top"><span>{item.family}</span><small>v{item.version}</small></div>
-        <h3>{item.name}</h3><div className="catalog-type">{item.type==='OPTIONAL_LLM'?'AI hỗ trợ diễn giải':item.type==='STATISTICAL_BASELINE'?'Mô hình dự báo cơ sở':'Mô hình tính toán xác định'}</div>
-        <details className="method"><summary>Kiểm chứng và giới hạn</summary><dl><dt>Kiểm chứng</dt><dd>{item.qualityControl}</dd><dt>Giới hạn</dt><dd>{item.limitations}</dd></dl></details>
+        <h3>{item.name}</h3><div className="catalog-type">{item.type==='OPTIONAL_LLM'?'AI-assisted explanation':item.type==='STATISTICAL_BASELINE'?'Baseline forecasting model':'Deterministic model'}</div>
+        <details className="method"><summary>Validation and limitations</summary><dl><dt>Validation</dt><dd>{item.qualityControl}</dd><dt>Limitations</dt><dd>{item.limitations}</dd></dl></details>
         <div className="catalog-source"><BookOpen size={13}/><code>{item.implementation}</code></div>
       </article>)}</div>
       

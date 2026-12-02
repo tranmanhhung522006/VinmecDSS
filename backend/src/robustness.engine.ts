@@ -99,10 +99,10 @@ export function analyzeDecisionRobustness(input:PlanningInput,baseDoctors:number
     robustShortfall:shortfall(robust.doctors,c,input.targetUtilizationPercent)
   }));
   const warnings=[
-    '25 trường hợp thử là lưới giả định hai yếu tố (nhu cầu và năng suất ±20%), không phải phân phối xác suất hay khoảng tin cậy dự báo.',
-    'Tỷ lệ bao phủ chỉ là tỷ lệ trường hợp trên lưới giả định; không được diễn giải thành xác suất phục vụ bệnh nhân.',
-    'Xếp hạng thận trọng ưu tiên ít thiếu hụt trong lưới thử rồi mới xét chi phí; người quản lý phải xác nhận mức chấp nhận rủi ro.',
-    'Không mô hình hóa chuyên khoa, mức độ nặng, ca trực, thiết bị, danh sách bệnh nhân hoặc an toàn lâm sàng.'
+    'The 25 cases form a two-factor grid (demand and productivity ±20%), not a probability distribution or prediction interval.',
+    'Coverage is a share of grid cases, not a probability of serving patients.',
+    'Robust ranking prioritizes shortfall reduction before cost; managers must confirm risk tolerance.',
+    'Specialties, severity, shifts, equipment, patient lists and clinical safety are not modeled.'
   ];
   return {
     demandDeltas,productivityDeltas,casesEvaluated:cases.length,

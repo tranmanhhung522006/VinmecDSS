@@ -14,7 +14,7 @@ test('advisory fallback is grounded in deterministic evidence',()=>{
   const evidence=buildEvidence(scenario);
   const result=fallbackAdvice(evidence);
   assert.match(result,/260/);
-  assert.match(result,/9 bác sĩ/);
+  assert.match(result,/9 doctors/);
   assert.match(result,/900.000/);
 });
 test('AI output must be well-formed, sufficiently useful and contain no fabricated numeric facts',()=>{
@@ -28,5 +28,5 @@ test('AI output must be well-formed, sufficiently useful and contain no fabricat
 });
 test('no eligible alternative returns a clear fallback',()=>{
   const evidence=buildEvidence({...scenario,recommendation:{recommended:null}});
-  assert.match(fallbackAdvice(evidence),/Chưa có phương án/);
+  assert.match(fallbackAdvice(evidence),/No feasible staffing option/);
 });
