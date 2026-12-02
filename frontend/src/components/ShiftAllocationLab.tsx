@@ -53,7 +53,7 @@ export default function ShiftAllocationLab({token,onSaved}:{token:string;onSaved
       name,a.name,a.demand,a.doctors,a.physicalCapacity,a.plannedCapacity,a.plannedShortfall,plan.addedCostVnd]))]);
   }
   return <div className="lab-shell shift-lab">
-    <header className="card lab-intro">
+    <header className="card lab-intro compact-model-header">
       <div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div>
         <div className="micro">SHIFT ALLOCATION</div>
         <h2>Shift Allocation</h2>
@@ -65,31 +65,31 @@ export default function ShiftAllocationLab({token,onSaved}:{token:string;onSaved
       <form className="card panel lab-form" onSubmit={calculate}>
         <div className="lab-section-title"><div><div className="micro">01 / CONSTRAINTS</div><h2>Total resources</h2></div>
           <button type="button" className="secondary" onClick={()=>{setInputs(defaults);setResult(null);setError('')}}>Reset</button></div>
-        <div className="lab-fields">
+        <div className="lab-fields shift-global-fields">
           <label className="field">Maximum doctor-slots<input type="number" required min="0" max="60" value={inputs.doctorSlotBudget} onChange={e=>setGlobal('doctorSlotBudget',Number(e.target.value))}/></label>
           <label className="field">Baseline doctor-slots<input type="number" required min="0" max="60" value={inputs.currentDoctorSlots} onChange={e=>setGlobal('currentDoctorSlots',Number(e.target.value))}/></label>
           <label className="field">Cost per additional doctor-slot (₫)<input type="number" required min="0" max="100000000" value={inputs.costPerAdditionalSlotVnd} onChange={e=>setGlobal('costPerAdditionalSlotVnd',Number(e.target.value))}/></label>
           <label className="field">Target utilization (%)<input type="number" required min="50" max="100" value={inputs.targetUtilizationPercent} onChange={e=>setGlobal('targetUtilizationPercent',Number(e.target.value))}/></label>
         </div>
         <div className="micro shift-section-label">02 / SHIFT INPUTS</div>
-        {inputs.shifts.map((row,i)=><section key={row.name} className="shift-input-group">
-          <h3>{row.name}</h3>
+        <div className="shift-input-grid">{inputs.shifts.map((row,i)=><section key={row.name} className="shift-input-group">
+          <div className="shift-card-number">SHIFT 0{i+1}</div><h3>{row.name}</h3>
           <div className="lab-fields">
             <label className="field">Demand (visits)<input type="number" required min="0" max="100000" value={row.demand} onChange={e=>setShift(i,'demand',Number(e.target.value))}/></label>
             <label className="field">Maximum doctors<input type="number" required min="0" max="20" value={row.maxDoctors} onChange={e=>setShift(i,'maxDoctors',Number(e.target.value))}/></label>
             <label className="field">Available rooms<input type="number" required min="0" max="20" value={row.rooms} onChange={e=>setShift(i,'rooms',Number(e.target.value))}/></label>
             <label className="field">Visits / doctor-slot<input type="number" required min="1" max="200" value={row.visitsPerDoctor} onChange={e=>setShift(i,'visitsPerDoctor',Number(e.target.value))}/></label>
           </div>
-        </section>)}
-        <div className="lab-preview"><span>Total shift demand</span><strong>{fmt(inputs.shifts.reduce((sum,s)=>sum+s.demand,0))} <small>visits</small></strong></div>
-        <button className="primary full" type="submit" disabled={loading}>{loading?'Optimizing…':'Optimize allocation'}<ArrowRight size={16}/></button>
+        </section>)}</div>
+        <div className="shift-actions"><div className="lab-preview"><span>Total shift demand</span><strong>{fmt(inputs.shifts.reduce((sum,s)=>sum+s.demand,0))} <small>visits</small></strong></div>
+        <button className="primary full" type="submit" disabled={loading}>{loading?'Optimizing…':'Optimize allocation'}<ArrowRight size={16}/></button></div>
         {error&&<p role="alert" className="lab-error">{error}</p>}
       </form>
       <div className="lab-results">
         {!result?<section className="card lab-empty"><Users size={34}/><h2>No allocation results</h2></section>:<>
           {token&&<div className="lab-study-action"><span>Unsaved simulation · Not approved</span><button className="primary" type="button" disabled={saving} onClick={()=>void saveStudy()}>{saving?'Saving…':'Save for review'}</button></div>}
           <section className="lab-metrics">
-            <div className="card"><span><Users size={15}/> Recommended doctor-slots</span><strong>{result.recommended.totalDoctorSlots}</strong><small>Maximum budget {result.inputs.doctorSlotBudget} ca</small></div>
+            <div className="card"><span><Users size={15}/> Recommended doctor-slots</span><strong>{result.recommended.totalDoctorSlots}</strong><small>Maximum budget {result.inputs.doctorSlotBudget} slots</small></div>
             <div className="card"><span>Total shortfall</span><strong className={result.recommended.plannedShortfall?'lab-alert-number':''}>{fmt(result.recommended.plannedShortfall)}</strong><small>Across three shifts</small></div>
             <div className="card"><span>Added cost</span><strong>{vnd(result.recommended.addedCostVnd)}</strong><small>Based on doctor-slots</small></div>
             <div className="card"><span>Options evaluated</span><strong>{fmt(result.feasibleCombinationCount)}</strong><small>All feasible allocations</small></div>

@@ -60,12 +60,12 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
     downloadCsv('vinmec-decision-stress-test.csv',[robustHeader,...robustRows]);
   }
   const projection=Math.round(form.baselineDemand*(1+form.growthPercent/100));
-  return <div className="lab-shell">
-    <header className="card lab-intro"><div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div><span className="micro">CAPACITY PLANNING</span><h2>Outpatient Resource Planning</h2><p>Model: Integer Enumeration</p></div></div></header>
+  return <div className="lab-shell capacity-workspace">
+    <header className="card lab-intro compact-model-header"><div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div><span className="micro">CAPACITY PLANNING</span><h2>Outpatient Resource Planning</h2><p>Model: Integer Enumeration</p></div></div></header>
     <div className="lab-grid">
       <form className="card panel lab-form" onSubmit={evaluate}>
         <div className="lab-section-title"><div><div className="micro">01 / INPUTS</div><h2>Planning assumptions</h2></div><button type="button" className="secondary lab-reset" onClick={reset} disabled={!department||loading}><RefreshCw size={14}/> Reset</button></div>
-        <div className="lab-fields">
+        <div className="lab-fields planning-fields">
           <label className="field">Baseline demand (visits/day)<input type="number" min="0" max="100000" step="1" required value={form.baselineDemand} onChange={e=>field('baselineDemand',Number(e.target.value))}/></label>
           <label className="field">Demand change (%)<input type="number" min="-100" max="300" step="1" required value={form.growthPercent} onChange={e=>field('growthPercent',Number(e.target.value))}/></label>
           <label className="field">Available doctors<input type="number" min="1" max="40" step="1" required value={form.availableDoctors} onChange={e=>field('availableDoctors',Number(e.target.value))}/></label>
@@ -73,16 +73,16 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
           <label className="field">Productivity (visits/doctor/day)<input type="number" min="1" max="200" step="1" required value={form.visitsPerDoctor} onChange={e=>field('visitsPerDoctor',Number(e.target.value))}/></label>
           <label className="field">Cost per additional doctor (₫)<input type="number" min="0" max="100000000" step="1" required value={form.extraDoctorCost} onChange={e=>field('extraDoctorCost',Number(e.target.value))}/></label>
         </div>
-        <label className="field lab-range"><span>Target utilization limit <strong>{form.targetUtilizationPercent}%</strong></span><input aria-label="Target utilization" type="range" min="50" max="100" step="5" value={form.targetUtilizationPercent} onChange={e=>field('targetUtilizationPercent',Number(e.target.value))}/></label>
+        <div className="planning-actions"><label className="field lab-range"><span>Target utilization limit <strong>{form.targetUtilizationPercent}%</strong></span><input aria-label="Target utilization" type="range" min="50" max="100" step="5" value={form.targetUtilizationPercent} onChange={e=>field('targetUtilizationPercent',Number(e.target.value))}/></label>
         <div className="lab-preview"><span>Projected demand</span><strong>{fmt(projection)} <small>visits/day</small></strong></div>
-        <button type="submit" disabled={loading||!department} className="primary full">{loading?'Calculating…':'Calculate and compare options'}<ArrowRight size={16}/></button>
+        <button type="submit" disabled={loading||!department} className="primary full">{loading?'Calculating…':'Analyze options'}<ArrowRight size={16}/></button></div>
         {error&&<p className="lab-error" role="alert">{error}</p>}
       </form>
       <section className="lab-results">
         {!result?<div className="card lab-empty"><Target size={36}/><h2>No allocation results</h2></div>:<>
           {token&&<div className="lab-study-action"><span>Unsaved simulation · Not approved</span><button className="primary" type="button" disabled={saving} onClick={()=>void saveStudy()}>{saving?'Saving…':'Save for review'}</button></div>}
           <div className="lab-metrics">
-            <div className="card"><span><Users size={15}/> Recommended doctors</span><strong>{result.recommended.doctors}</strong><small>Limitations {Math.min(result.inputs.availableDoctors,result.inputs.rooms)} doctors</small></div>
+            <div className="card"><span><Users size={15}/> Recommended doctors</span><strong>{result.recommended.doctors}</strong><small>Resource limit: {Math.min(result.inputs.availableDoctors,result.inputs.rooms)} doctors</small></div>
             <div className="card"><span><Activity size={15}/> Planned capacity</span><strong>{fmt(result.recommended.planningCapacity)}</strong><small>Estimated visits/day</small></div>
             <div className="card"><span><ShieldAlert size={15}/> Unmet demand</span><strong className={result.recommended.planningShortfall?'lab-alert-number':''}>{fmt(result.recommended.planningShortfall)}</strong><small>Visits above target capacity</small></div>
             <div className="card"><span><TrendingUp size={15}/> Additional cost</span><strong>{fmt(result.recommended.addedCostVnd)}</strong><small>Estimated VND/day</small></div>
