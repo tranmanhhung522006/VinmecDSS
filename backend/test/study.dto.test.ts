@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {plainToInstance} from 'class-transformer';
 import {validateSync} from 'class-validator';
-import {SaveStudyDto,ReviewStudyDto,ShiftAllocationDto} from '../src/contracts/dto';
+import {SaveStudyDto,ReviewStudyDto,ShiftAllocationDto,CapacityLabDto} from '../src/contracts/dto';
 
 const validShift={
   shifts:[
@@ -33,4 +33,10 @@ test('nested shift planning input rejects out-of-range demand and unknown fields
   assert.ok(errs(bad).length>0);
   const rogue=plainToInstance(ShiftAllocationDto,{...validShift,assumeApproved:true});
   assert.ok(errs(rogue).length>0);
+});
+
+test('capacity study accepts custom current staffing and rejects invalid counts',()=>{
+  const input={baselineDemand:200,growthPercent:30,targetUtilizationPercent:100,currentDoctors:5};
+  assert.equal(errs(plainToInstance(CapacityLabDto,input)).length,0);
+  for(const currentDoctors of [0,-1,1.5,41])assert.ok(errs(plainToInstance(CapacityLabDto,{...input,currentDoctors})).length>0);
 });

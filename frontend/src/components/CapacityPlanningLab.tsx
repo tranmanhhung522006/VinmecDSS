@@ -5,23 +5,23 @@ import {request} from '../lib/api';
 import {downloadCsv} from '../utils/csv';
 
 type Department={activeDoctors:number;availableDoctors:number;rooms:number;visitsPerDoctor:number;extraDoctorCost:number};
-type Inputs={baselineDemand:number;growthPercent:number;targetUtilizationPercent:number;availableDoctors:number;rooms:number;visitsPerDoctor:number;extraDoctorCost:number};
+type Inputs={currentDoctors:number;baselineDemand:number;growthPercent:number;targetUtilizationPercent:number;availableDoctors:number;rooms:number;visitsPerDoctor:number;extraDoctorCost:number};
 type Option={doctors:number;physicalCapacity:number;planningCapacity:number;physicalShortfall:number;planningShortfall:number;sparePlanningCapacity:number;addedCostVnd:number;utilizationPercent:number;coversPlanningTarget:boolean;withinCurrentRoster:boolean;recommended:boolean};
 type StressOption={doctors:number;coveredCases:number;coveragePercent:number;worstPlanningShortfall:number;meanPlanningShortfall:number;baselineShortfall:number;addedCostVnd:number};
 type StressCase={demandDeltaPercent:number;productivityDeltaPercent:number;demand:number;visitsPerDoctor:number;baseShortfall:number;robustShortfall:number};
 type Robustness={baseDoctors:number;robustDoctors:number;base:StressOption;robust:StressOption;cases:StressCase[];options:StressOption[];casesEvaluated:number;warnings:string[];method:string};
-type Result={inputs:Inputs&{demand:number;currentDoctors:number};options:Option[];recommended:Option;current:Option|null;sensitivity:{deltaPercent:number;demand:number;doctors:number;planningShortfall:number;addedCostVnd:number}[];warnings:string[];searchSpace:number;method:string;robustness:Robustness;synthetic:true;persisted:false};
+type Result={baselineDemand:number;growthPercent:number;inputs:Omit<Inputs,'baselineDemand'|'growthPercent'>&{demand:number};options:Option[];recommended:Option;current:Option|null;sensitivity:{deltaPercent:number;demand:number;doctors:number;planningShortfall:number;addedCostVnd:number}[];warnings:string[];searchSpace:number;method:string;robustness:Robustness;synthetic:true;persisted:false};
 const fmt=(v:number)=>new Intl.NumberFormat('en-GB').format(v);
 const currency=(v:number)=>fmt(v)+' ₫';
 export default function CapacityPlanningLab({department,token,onSaved}:{department:Department|null;token:string;onSaved:()=>void}){
-  const [form,setForm]=useState<Inputs>({baselineDemand:200,growthPercent:30,targetUtilizationPercent:100,availableDoctors:10,rooms:10,visitsPerDoctor:30,extraDoctorCost:900000});
+  const [form,setForm]=useState<Inputs>({baselineDemand:200,growthPercent:30,targetUtilizationPercent:100,currentDoctors:8,availableDoctors:10,rooms:10,visitsPerDoctor:30,extraDoctorCost:900000});
   const [dirty,setDirty]=useState(false);
   const [result,setResult]=useState<Result|null>(null);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(false);
   const [saving,setSaving]=useState(false);
   useEffect(()=>{if(department&&!dirty)setForm(previous=>({...previous,
-    availableDoctors:department.availableDoctors,rooms:department.rooms,
+    currentDoctors:department.activeDoctors,availableDoctors:department.availableDoctors,rooms:department.rooms,
     visitsPerDoctor:department.visitsPerDoctor,extraDoctorCost:department.extraDoctorCost}));
   },[department,dirty]);
   function field(key:keyof Inputs,value:number){
@@ -29,7 +29,7 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
     setDirty(true);setResult(null);setError('');
   }
   async function evaluate(e?:FormEvent){
-    e?.preventDefault();setLoading(true);setError('');
+    e?.preventDefault();if(loading||saving)return;setLoading(true);setError('');
     try{const data=await request<Result>('/public/capacity-lab','POST',form);setResult(data);}
     catch(err){setResult(null);setError(err instanceof Error?err.message:'Simulation failed.');}
     finally{setLoading(false);}
@@ -37,15 +37,15 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
   function reset(){
     if(!department)return;
     setForm({baselineDemand:200,growthPercent:30,targetUtilizationPercent:100,
-      availableDoctors:department.availableDoctors,rooms:department.rooms,
+      currentDoctors:department.activeDoctors,availableDoctors:department.availableDoctors,rooms:department.rooms,
       visitsPerDoctor:department.visitsPerDoctor,extraDoctorCost:department.extraDoctorCost});
     setDirty(false);setResult(null);setError('');
   }
   async function saveStudy(){
-    if(!result||!token||saving)return;
+    if(!result||!token||saving||loading)return;
     setSaving(true);setError('');
     try{
-      await request('/studies','POST',{kind:'CAPACITY',name:'Capacity Planning · '+result.inputs.demand+' visits',input:form},token);
+      await request('/studies','POST',{kind:'CAPACITY',name:'Capacity Planning · '+result.inputs.demand+' visits',input:{baselineDemand:result.baselineDemand,growthPercent:result.growthPercent,currentDoctors:result.inputs.currentDoctors,availableDoctors:result.inputs.availableDoctors,rooms:result.inputs.rooms,visitsPerDoctor:result.inputs.visitsPerDoctor,extraDoctorCost:result.inputs.extraDoctorCost,targetUtilizationPercent:result.inputs.targetUtilizationPercent}},token);
       onSaved();
     }catch(e){setError(e instanceof Error?e.message:'Unable to save study');}
     finally{setSaving(false);}
@@ -64,10 +64,11 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
     <header className="card lab-intro compact-model-header"><div className="lab-intro-title"><span className="lab-icon"><SlidersHorizontal size={21}/></span><div><span className="micro">CAPACITY PLANNING</span><h2>Outpatient Resource Planning</h2><p>Model: Integer Enumeration</p></div></div></header>
     <div className="lab-grid">
       <form className="card panel lab-form" onSubmit={evaluate}>
-        <div className="lab-section-title"><div><div className="micro">01 / INPUTS</div><h2>Planning assumptions</h2></div><button type="button" className="secondary lab-reset" onClick={reset} disabled={!department||loading}><RefreshCw size={14}/> Reset</button></div>
-        <div className="lab-fields planning-fields">
+        <div className="lab-section-title"><div><div className="micro">01 / INPUTS</div><h2>Planning assumptions</h2></div><button type="button" className="secondary lab-reset" onClick={reset} disabled={!department||loading||saving}><RefreshCw size={14}/> Reset</button></div>
+        <fieldset disabled={loading||saving} style={{border:0,margin:0,padding:0,minWidth:0}}><div className="lab-fields planning-fields">
           <label className="field">Baseline demand (visits/day)<input type="number" min="0" max="100000" step="1" required value={form.baselineDemand} onChange={e=>field('baselineDemand',Number(e.target.value))}/></label>
           <label className="field">Demand change (%)<input type="number" min="-100" max="300" step="1" required value={form.growthPercent} onChange={e=>field('growthPercent',Number(e.target.value))}/></label>
+          <label className="field">Current doctors<input type="number" min="1" max="40" step="1" required value={form.currentDoctors} onChange={e=>field('currentDoctors',Number(e.target.value))}/></label>
           <label className="field">Available doctors<input type="number" min="1" max="40" step="1" required value={form.availableDoctors} onChange={e=>field('availableDoctors',Number(e.target.value))}/></label>
           <label className="field">Available rooms<input type="number" min="1" max="40" step="1" required value={form.rooms} onChange={e=>field('rooms',Number(e.target.value))}/></label>
           <label className="field">Productivity (visits/doctor/day)<input type="number" min="1" max="200" step="1" required value={form.visitsPerDoctor} onChange={e=>field('visitsPerDoctor',Number(e.target.value))}/></label>
@@ -75,17 +76,17 @@ export default function CapacityPlanningLab({department,token,onSaved}:{departme
         </div>
         <div className="planning-actions"><label className="field lab-range"><span>Target utilization limit <strong>{form.targetUtilizationPercent}%</strong></span><input aria-label="Target utilization" type="range" min="50" max="100" step="5" value={form.targetUtilizationPercent} onChange={e=>field('targetUtilizationPercent',Number(e.target.value))}/></label>
         <div className="lab-preview"><span>Projected demand</span><strong>{fmt(projection)} <small>visits/day</small></strong></div>
-        <button type="submit" disabled={loading||!department} className="primary full">{loading?'Calculating…':'Analyze options'}<ArrowRight size={16}/></button></div>
+        <button type="submit" disabled={loading||saving||!department} className="primary full">{loading?'Calculating…':'Analyze options'}<ArrowRight size={16}/></button></div></fieldset>
         {error&&<p className="lab-error" role="alert">{error}</p>}
       </form>
       <section className="lab-results">
         {!result?<div className="card lab-empty"><Target size={36}/><h2>No allocation results</h2></div>:<>
-          {token&&<div className="lab-study-action"><span>Unsaved simulation · Not approved</span><button className="primary" type="button" disabled={saving} onClick={()=>void saveStudy()}>{saving?'Saving…':'Save for review'}</button></div>}
+          {token&&<div className="lab-study-action"><span>Unsaved simulation · Not approved</span><button className="primary" type="button" disabled={saving||loading} onClick={()=>void saveStudy()}>{saving?'Saving…':'Save for review'}</button></div>}
           <div className="lab-metrics">
             <div className="card"><span><Users size={15}/> Recommended doctors</span><strong>{result.recommended.doctors}</strong><small>Resource limit: {Math.min(result.inputs.availableDoctors,result.inputs.rooms)} doctors</small></div>
             <div className="card"><span><Activity size={15}/> Planned capacity</span><strong>{fmt(result.recommended.planningCapacity)}</strong><small>Estimated visits/day</small></div>
             <div className="card"><span><ShieldAlert size={15}/> Unmet demand</span><strong className={result.recommended.planningShortfall?'lab-alert-number':''}>{fmt(result.recommended.planningShortfall)}</strong><small>Visits above target capacity</small></div>
-            <div className="card"><span><TrendingUp size={15}/> Additional cost</span><strong>{fmt(result.recommended.addedCostVnd)}</strong><small>Estimated VND/day</small></div>
+            <div className="card"><span><TrendingUp size={15}/> Additional cost</span><strong>{fmt(result.recommended.addedCostVnd)}</strong><small>VND/day · baseline: {result.inputs.currentDoctors} doctors</small></div>
           </div>
           <section className="card panel lab-analysis">
             <div className="panel-head"><div><div className="micro">02 / OPTIONS</div><h2>Capacity Allocation</h2><p className="muted">{result.searchSpace} feasible options · Integer Enumeration</p></div><button type="button" className="secondary" onClick={exportCsv}><Download size={15}/> CSV</button></div>

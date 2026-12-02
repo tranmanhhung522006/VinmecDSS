@@ -72,7 +72,7 @@ export class PublicController {
     const d=await this.department();
     const demand=computeDemand(input.baselineDemand,input.growthPercent);
     const options=optimizeCapacity({
-      demand,currentDoctors:d.activeDoctors,
+      demand,currentDoctors:input.currentDoctors??d.activeDoctors,
       availableDoctors:input.availableDoctors??d.availableDoctors,
       rooms:input.rooms??d.rooms,
       visitsPerDoctor:input.visitsPerDoctor??d.visitsPerDoctor,
