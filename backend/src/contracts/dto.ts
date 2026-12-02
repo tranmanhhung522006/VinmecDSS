@@ -10,6 +10,11 @@ export class ScenarioDto {
   @IsString() targetDay!:string;
   @IsInt() @Min(0) @Max(100000) baselineDemand!:number;
   @IsNumber() @Min(-100) @Max(300) growthPercent!:number;
+  @IsOptional() @IsInt() @Min(1) @Max(100) currentDoctors?:number;
+  @IsOptional() @IsInt() @Min(1) @Max(100) availableDoctors?:number;
+  @IsOptional() @IsInt() @Min(1) @Max(100) rooms?:number;
+  @IsOptional() @IsInt() @Min(1) @Max(200) visitsPerDoctor?:number;
+  @IsOptional() @IsInt() @Min(0) @Max(100000000) extraDoctorCost?:number;
 }
 export class CapacityLabDto {
   @IsInt() @Min(0) @Max(100000) baselineDemand!:number;

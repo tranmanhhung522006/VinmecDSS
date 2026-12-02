@@ -70,7 +70,8 @@ export class DssController {
     const user=userFrom(req);if(user.role==='ADMIN')throw new ForbiddenException('Admin cannot create clinical operations scenarios');
     const d=await this.department();const date=parseDate(body.targetDay);
     const demand=computeDemand(body.baselineDemand,body.growthPercent);
-    const assumptions={currentDoctors:d.activeDoctors,availableDoctors:d.availableDoctors,rooms:d.rooms,visitsPerDoctor:d.visitsPerDoctor,extraDoctorCost:d.extraDoctorCost};
+    const assumptions={currentDoctors:body.currentDoctors??d.activeDoctors,availableDoctors:body.availableDoctors??d.availableDoctors,rooms:body.rooms??d.rooms,visitsPerDoctor:body.visitsPerDoctor??d.visitsPerDoctor,extraDoctorCost:body.extraDoctorCost??d.extraDoctorCost};
+    if(assumptions.currentDoctors>assumptions.availableDoctors||assumptions.currentDoctors>assumptions.rooms)throw new BadRequestException('Current staffing must not exceed available doctors or rooms.');
     const result=compareAlternatives(demand,assumptions);
     return this.db.scenario.create({data:{departmentId:d.id,authorId:user.id,title:body.title,targetDay:date,baselineDemand:body.baselineDemand,growthPercent:body.growthPercent,demand,assumptions:JSON.parse(JSON.stringify(assumptions)),alternatives:JSON.parse(JSON.stringify(result.alternatives)),recommendation:JSON.parse(JSON.stringify({recommended:result.recommended,criteria:result.criteria}))},include:{author:{select:{name:true}},decision:true}});
   }

@@ -11,7 +11,7 @@ test('8, 9, 10 doctors have 240, 270, 300 slots and 9 is recommended',()=>{
 });
 test('room limit is a hard constraint',()=>{
   const r=compareAlternatives(260,{...assumptions,rooms:8});
-  assert.equal(r.alternatives[1].eligible,false); assert.equal(r.recommended?.doctors,8);
+  assert.deepEqual(r.alternatives.map(a=>a.doctors),[8]); assert.equal(r.recommended?.doctors,8);
 });
 test('no history makes forecast fail explicitly',()=>assert.throws(()=>forecastByWeekday(new Date('2026-11-23'),[])));
 
@@ -44,4 +44,18 @@ test('fallback evidence contains only up to seven recent observed days and match
   assert.deepEqual(sparse.sample,[{day:'2026-11-22',visits:201}]);
   assert.equal(sparse.predictedVisits,201);
   assert.throws(()=>forecastByWeekdayWithEvidence(target,[observed('2026-11-23',999)]));
+});
+
+test('enumerates beyond ten doctors and selects sufficient capacity',()=>{
+ const r=compareAlternatives(380,{...assumptions,availableDoctors:20,rooms:15});
+ assert.deepEqual(r.alternatives.map(a=>a.doctors),[8,9,10,11,12,13,14,15]);
+ assert.equal(r.recommended?.doctors,13);
+});
+test('when demand cannot be covered, choose smallest shortfall',()=>{
+ const r=compareAlternatives(3000,{...assumptions,availableDoctors:20,rooms:15});
+ assert.equal(r.recommended?.doctors,15);
+});
+test('reject unreasonable resource inputs and handle zero feasible staffing',()=>{
+ assert.throws(()=>compareAlternatives(260,{...assumptions,availableDoctors:101}));
+ assert.equal(compareAlternatives(260,{...assumptions,rooms:7}).recommended,null);
 });
