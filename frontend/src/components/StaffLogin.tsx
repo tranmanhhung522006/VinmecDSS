@@ -1,5 +1,5 @@
 import {useEffect,useState,type FormEvent} from 'react';
-import {ArrowRight,AlertCircle,ClipboardCheck,CalendarDays,BarChart3,Settings,Monitor,Stethoscope,ChevronRight} from 'lucide-react';
+import {ArrowRight,AlertCircle,ClipboardCheck,CalendarDays,BarChart3,Settings,Monitor,ChevronRight} from 'lucide-react';
 import {ApiError,request,type StaffUser,type StaffRole} from '../lib/api';
 
 type Props={onLogin:(token:string,user:StaffUser)=>void;onBack:()=>void};
@@ -24,9 +24,9 @@ export default function StaffLogin({onLogin,onBack}:Props){
   function choose(role:StaffRole){if(status)void signIn('/auth/demo-login',{role},role);}
   function submit(e:FormEvent){e.preventDefault();void signIn('/auth/login',{email:email.trim().toLowerCase(),password},'staff');}
   return <main className="login-layout role-login">
-    <div className="login-left"><div className="mark">VINMEC <span>DSS</span></div><div><div className="eyebrow light">INS3070 · DECISION SUPPORT SYSTEM</div><h1>Outpatient Operations</h1><p>Demand Forecasting &amp; Resource Planning</p></div><div className="tiny">Nguyên mẫu học thuật · Dữ liệu giả lập</div></div>
+    <div className="login-left"><div className="login-logo"><img src="/vinmec-logo.png" alt="Vinmec"/></div><div><div className="eyebrow light">INS3070 · DECISION SUPPORT SYSTEM</div><h1>Outpatient Operations</h1><p>Demand Forecasting &amp; Resource Planning</p></div><div className="tiny">Nguyên mẫu học thuật độc lập · Không phải hệ thống chính thức của Vinmec</div></div>
     <div className="login-right"><section className="login-box role-picker">
-      <div className="role-picker-brand"><Stethoscope size={24}/><span>VINMEC DSS</span></div>
+      <div className="role-picker-brand"><span>Decision Support System</span></div>
       <h2>Chọn vai trò</h2>
       {status===false&&<p className="muted tiny">Chọn vai trò nhanh chưa được bật trên máy chủ.</p>}
       <div className="role-picker-list">{roles.map(({role,name,detail,Icon})=><button type="button" key={role} className={'role-choice '+(role==='DEMO'?'demo-choice':'')} disabled={status!==true||!!working} onClick={()=>choose(role)}><span className="role-choice-icon"><Icon size={20}/></span><span className="role-choice-text"><strong>{name}</strong><small>{working===role?'Đang mở workspace…':detail}</small></span><ChevronRight size={18}/></button>)}</div>

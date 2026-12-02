@@ -11,7 +11,7 @@ import OperationsDashboard from './components/OperationsDashboard';
 import AiWorkspace from './components/AiWorkspace';
 import type {AiMessage,AiAnswer} from './lib/ai.types';
 import {ApiError,request,loadSession,saveSession,clearSession,type StaffUser} from './lib/api';
-import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,Stethoscope,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal,Database} from 'lucide-react';
+import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal,Database} from 'lucide-react';
 import {ForecastQualityCard,ScenarioCapacityChart,type ForecastQuality} from './components/OperationsAnalytics';
 import {downloadCsv} from './utils/csv';
 
@@ -33,7 +33,7 @@ function ForecastEvidence({forecast}:{forecast:Forecast}){
     {sample&&sample.length>0?<><div className="table-wrap"><table><thead><tr><th>Ngày</th><th>Thứ</th><th>Lượt khám</th></tr></thead><tbody>{sample.map(row=><tr key={row.day}><td>{historyDate(row.day)}</td><td>{historyWeekday(row.day)}</td><td>{row.visits}</td></tr>)}</tbody></table></div>
       <p><strong>Tổng: {total} lượt / {sample.length} ngày = {(total/sample.length).toLocaleString('vi-VN',{maximumFractionDigits:2})} lượt/ngày.</strong></p>
       <p> Làm tròn đến số nguyên: <strong>{forecast.predictedVisits} lượt khám.</strong></p></>:<p>Máy chủ chưa trả về danh sách ngày được dùng. Không thể xác nhận các dòng dữ liệu của lần dự báo này.</p>}
-    <p className="tiny muted">Dữ liệu tổng hợp giả lập từ PostgreSQL. Xem toàn bộ lịch sử và cập nhật (nếu có quyền) ở bảng Dữ liệu lượt khám lịch sử bên dưới.</p>
+    
   </details>;
 }
 type Tab='overview'|'scenario'|'capacity'|'shifts'|'studies'|'ai'|'history'|'methodology'|'data';
@@ -159,7 +159,7 @@ export default function App(){
     await doAction(async expected=>{
       const s=await request<Scenario>('/public/evaluate','POST',payload);
       if(expected!==revision.current)return;
-      showResult(s,key);setNotice('Đã phân tích phương án. Chưa lưu kịch bản vào cơ sở dữ liệu.');
+      showResult(s,key);setNotice('Đã tính toán · Chưa lưu');
     });
   }
   async function saveScenario(){
@@ -171,7 +171,7 @@ export default function App(){
       if(expected!==revision.current)return;
       showResult(saved,key);
       const changed=JSON.stringify(saved.assumptions)!==JSON.stringify(preview.assumptions)||JSON.stringify(saved.alternatives)!==JSON.stringify(preview.alternatives);
-      setNotice(changed?'Đã lưu. Backend đã tính lại theo nguồn lực hiện tại; hãy kiểm tra kết quả mới trước khi duyệt.':'Đã lưu kịch bản. Có thể mở AI Advisor hoặc gửi Manager xem xét.');
+      setNotice(changed?'Đã lưu. Backend đã tính lại theo nguồn lực hiện tại; hãy kiểm tra kết quả mới trước khi duyệt.':'Đã lưu kịch bản.');
       await refresh(token,expected);
     });
   }
@@ -231,7 +231,7 @@ export default function App(){
       if(expected===revision.current&&status)setAiStatus(status);
     });
   }
-  async function decide(action:'APPROVED'|'REJECTED'){if(!selected||isPreview||resultStale||!canApprove)return;if(rationale.trim().length<10){setError('Cần ghi lý do ít nhất 10 ký tự.');return;}await doAction(async expected=>{await request('/decisions','POST',{scenarioId:selected.id,action,alternativeDoctors:action==='APPROVED'?selectedDoctors:undefined,rationale},token);const result=await request<Scenario>('/scenarios/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;setSelected(result);setNotice('Decision finalized and recorded with the acting manager and timestamp.');await refresh(token,expected);});}
+  async function decide(action:'APPROVED'|'REJECTED'){if(!selected||isPreview||resultStale||!canApprove)return;if(rationale.trim().length<10){setError('Cần ghi lý do ít nhất 10 ký tự.');return;}await doAction(async expected=>{await request('/decisions','POST',{scenarioId:selected.id,action,alternativeDoctors:action==='APPROVED'?selectedDoctors:undefined,rationale},token);const result=await request<Scenario>('/scenarios/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;setSelected(result);setNotice('Đã lưu quyết định.');await refresh(token,expected);});}
   function exportHistoryCsv(){
     if(isVisitor)return;
     const rows:unknown[][]=[['Scenario ID','Title','Target day','Demand','Recommended doctors','Decision','Created by','Created at']];
@@ -257,13 +257,13 @@ export default function App(){
   return <div className="app-shell v05">
     {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Đóng menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
-      <div className="brand"><span className="brand-box"><Stethoscope size={19}/></span><span><strong>VINMEC DSS</strong><small>Hospital Operations</small></span></div>
+      <div className="brand vinmec-brand"><img src="/vinmec-logo.png" alt="Vinmec"/><span><strong>Decision Support System</strong><small>Academic prototype</small></span></div>
       <div className="side-label">{session.user.role==='DEMO'?'DEMO WORKSPACE':isVisitor?'XEM CÔNG KHAI':session.user.name.toUpperCase()}</div>
       <nav aria-label="Các phân hệ">{visibleNav.map(([k,label,icon])=>
         <button key={k} className={'nav-item '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} onClick={()=>navigate(k)} type="button">{icon}<span>{label}</span></button>
       )}</nav>
       <div className="side-spacer"/>
-      <div className="side-dataset"><ShieldCheck size={18}/><div><strong>Dữ liệu giả lập</strong><span>Không có hồ sơ bệnh nhân hoặc dữ liệu vận hành thực tế.</span></div></div>
+      <div className="side-dataset"><ShieldCheck size={18}/><div><strong>Dữ liệu giả lập</strong></div></div>
       <div className="side-account">
         <div className="side-account-info"><span className="avatar"><UserRound size={16}/></span><div><strong>{session.user.name}</strong><small>{isVisitor?'Chế độ xem thử':session.user.email+' · '+session.user.role}</small></div></div>
         <button type="button" className="account-action" onClick={switchAccount}><LogOut size={16}/>{isVisitor?'Đăng nhập nhân sự':'Đổi tài khoản / Đăng xuất'}<ArrowRight size={14}/></button>
@@ -274,11 +274,11 @@ export default function App(){
       <header className="topbar"><div className="breadcrumb">INS3070 <ChevronRight size={13}/> <strong>Hệ thống hỗ trợ quyết định</strong></div>
         <div className="top-actions"><span className="dss-tag blue">Dữ liệu giả lập</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Đăng nhập':'Đổi tài khoản'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Đóng menu':'Mở menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
       </header>
-      <main className="main" key={tab}><div className="page-head"><div><div className="eyebrow">ĐIỀU HÀNH KHÁM NGOẠI TRÚ</div>
+      <main className="main" key={tab}><div className="page-head"><div>
         <h1>{tab==='overview'?'Điều hành khám ngoại trú':tab==='scenario'?'Dự báo & phân bổ nguồn lực':tab==='capacity'?'Capacity Planning Lab':tab==='shifts'?'Phân bổ nguồn lực theo ca':tab==='studies'?'Hồ sơ phân tích & phê duyệt':tab==='history'?'Hồ sơ quyết định':tab==='ai'?'Trợ lý phân tích':tab==='data'?'Dữ liệu lượt khám':'Phương pháp & mô hình'}</h1>
-        <p className="muted">Nguyên mẫu học thuật, không phải hệ thống chính thức của Vinmec.</p></div><Pill kind="info">{isVisitor?'XEM THỬ':session.user.role}</Pill></div>
+        </div><Pill kind="info">{isVisitor?'XEM THỬ':session.user.role}</Pill></div>
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
-  {session.user.role!=='ADMIN'&&(tab==='overview'||tab==='scenario')&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
+  {session.user.role!=='ADMIN'&&tab==='overview'&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
   {tab==='overview'&&<OperationsDashboard summary={summary} quality={forecastQuality} scenarios={scenarios} isVisitor={isVisitor}
     onScenario={()=>navigate('scenario')} onHistory={()=>navigate('history')}
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Đã cập nhật dữ liệu từ backend.');})}
@@ -304,7 +304,7 @@ export default function App(){
         <div className="fullfield micro">2 · XÁC ĐỊNH NHU CẦU KHÁM</div>
         <label className="field fullfield">Nguồn nhu cầu cơ sở<select value={demandSource} onChange={e=>changeDemandSource(e.target.value as 'history'|'manual')}><option value="history">Để hệ thống dự báo từ lịch sử</option><option value="manual">Tôi đã có số lượt khám dự kiến</option></select></label>
         {demandSource==='history'?<div className="forecast-result fullfield">
-          {forecastReady&&forecast?<><div role="status"><strong>Nhu cầu dự báo: {forecast.predictedVisits} lượt khám</strong><small>{forecast.model==='WEEKDAY_MEAN_4'?'Trung bình các ngày cùng thứ (Weekday Mean)':'Trung bình các ngày gần nhất (Moving Average)'} · {forecast.trainingDays} ngày dữ liệu lịch sử</small></div><ForecastEvidence forecast={forecast}/></>:forecastError?<><strong>{forecastError}</strong><button type="button" className="secondary" onClick={()=>{setForecastError('');setForecastLoading(true);setHistoryVersion(v=>v+1)}}>Thử lại dự báo</button></>:<small>{targetDay?'Đang lấy dự báo từ lịch sử…':'Chọn ngày để lấy dự báo.'}</small>}
+          {forecastReady&&forecast?<><div role="status"><strong>Nhu cầu dự báo: {forecast.predictedVisits} lượt khám</strong><small>Mô hình: {forecast.model==='WEEKDAY_MEAN_4'?'Weekday Mean (4)':'Moving Average (7)'} · {forecast.trainingDays} ngày dữ liệu</small></div><ForecastEvidence forecast={forecast}/></>:forecastError?<><strong>{forecastError}</strong><button type="button" className="secondary" onClick={()=>{setForecastError('');setForecastLoading(true);setHistoryVersion(v=>v+1)}}>Thử lại dự báo</button></>:<small>{targetDay?'Đang lấy dự báo từ lịch sử…':'Chọn ngày để lấy dự báo.'}</small>}
         </div>:<label className="field fullfield">Lượt khám cơ sở<input type="number" min={0} max={100000} step={1} required value={Number.isFinite(baseline)?baseline:''} onChange={e=>setBaseline(e.target.value===''?NaN:Number(e.target.value))}/></label>}
         <div className="fullfield micro">3 · ĐIỀU CHỈNH TÌNH HUỐNG</div>
         <label className="field fullfield">Giả định nhu cầu tăng / giảm <span className="range-value">{growth>0?'+':''}{growth}%</span><input type="range" min={-50} max={100} step={1} value={growth} onChange={e=>setGrowth(Number(e.target.value))}/><div className="range-hints"><span>-50%</span><span>+100%</span></div></label>
@@ -338,5 +338,5 @@ export default function App(){
   <div className="history-toolbar"><label className="history-search"><Search size={16}/><input aria-label="Tìm kịch bản" value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Tìm tên, ngày hoặc người tạo…" /></label><label className="history-filter"><Filter size={16}/><select aria-label="Lọc trạng thái quyết định" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="ALL">Tất cả</option><option value="PENDING">Chờ duyệt</option><option value="APPROVED">Đã duyệt</option><option value="REJECTED">Từ chối</option></select></label><span className="history-count">{filteredScenarios.length} / {scenarios.length} scenarios</span></div>
   {filteredScenarios.length?<div className="table-wrap"><table><thead><tr><th>Kịch bản</th><th>Ngày áp dụng</th><th>Nhu cầu</th><th>Người tạo</th><th>Quyết định</th></tr></thead><tbody>{filteredScenarios.map(s=><tr className="click-row" onClick={()=>selectScenario(s)} key={s.id}><td><strong>{s.title}</strong><span className="subcell">{s.id.slice(0,8)}</span></td><td>{s.targetDay.slice(0,10)}</td><td>{s.demand}</td><td>{s.author?.name||'—'}</td><td><Pill kind={s.decision?.action==='APPROVED'?'good':s.decision?.action==='REJECTED'?'bad':'neutral'}>{s.decision?.action||'PENDING'}</Pill></td></tr>)}</tbody></table></div>:<div className="empty">{scenarios.length?'Không có kịch bản phù hợp.':'Chưa có kịch bản đã lưu.'}</div>}</div>}
   {tab==='methodology'&&<><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Phạm vi và phương pháp chi tiết</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Vinmec infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Vinmec pilot.</p></div></div></article></div></details></>}
-  </main><footer>INS3070 · Decision Support System · Nguyên mẫu học thuật</footer></div></div>
+  </main><footer>INS3070 · Nguyên mẫu học thuật độc lập · Không phải hệ thống chính thức của Vinmec</footer></div></div>
 }
