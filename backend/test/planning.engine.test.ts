@@ -16,7 +16,7 @@ test('rooms are a hard constraint and shortfalls are not hidden',()=>{
   assert.equal(r.searchSpace,8);
   assert.equal(r.recommended.doctors,8);
   assert.equal(r.recommended.planningShortfall,20);
-  assert.ok(r.warnings.some(x=>x.includes('Không phương án nào')));
+  assert.ok(r.warnings.some(x=>x.includes('No option covers demand')));
 });
 test('planning buffer can require additional doctors without inventing clinical safety',()=>{
   const r=optimizeCapacity({...base,targetUtilizationPercent:90});

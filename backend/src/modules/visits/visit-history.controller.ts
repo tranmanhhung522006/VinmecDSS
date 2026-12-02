@@ -26,12 +26,12 @@ export class VisitHistoryController {
   async save(@Body() body:SaveVisitHistoryDto,@Req() req:any){
     const user=userFrom(req);
     if(!['ADMIN','MANAGER','DEMO'].includes(user.role))throw new ForbiddenException('Only Manager or Admin can update historical aggregate visits');
-    if(!isValidObservedDay(body.day))throw new BadRequestException('Ngày ghi nhận phải hợp lệ và không được sau ngày hiện tại (Việt Nam)');
-    if(body.morningVisits+body.afternoonVisits>100000)throw new BadRequestException('Tổng lượt khám mỗi ngày không được vượt 100.000');
+    if(!isValidObservedDay(body.day))throw new BadRequestException('Observation date must be valid and not later than today in Vietnam.');
+    if(body.morningVisits+body.afternoonVisits>100000)throw new BadRequestException('Daily visits must not exceed 100,000.');
     const reason=(body.reason??'').trim();
     const day=new Date(body.day+'T00:00:00.000Z');
     const department=await this.db.department.findFirst({orderBy:{name:'asc'}});
-    if(!department)throw new NotFoundException('Database chưa được khởi tạo');
+    if(!department)throw new NotFoundException('Database not initialized.');
     const id=department.id;
     return this.db.$transaction(async tx=>{
       const before=await tx.visitAggregate.findMany({where:{departmentId:id,day}});

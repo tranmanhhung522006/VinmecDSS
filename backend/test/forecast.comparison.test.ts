@@ -39,5 +39,5 @@ test('outlier protection reports an illustrative, nonnegative error envelope',()
   const output=compareForecastModels(altered,target);
   assert.ok(output.prediction.intervalLow>=0);
   assert.ok(output.prediction.intervalHigh>=output.prediction.predictedVisits);
-  assert.ok(output.warnings.some(w=>w.includes('không phải khoảng dự báo')));
+  assert.ok(output.warnings.some(w=>w.includes('not a calibrated prediction interval')));
 });

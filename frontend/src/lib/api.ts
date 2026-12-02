@@ -13,17 +13,17 @@ export async function request<T>(path:string,method='GET',body?:unknown,token?:s
       headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
       body:body===undefined?undefined:JSON.stringify(body)
     });
-  }catch{throw new ApiError('Không thể kết nối đến máy chủ. Vui lòng kiểm tra đường truyền hoặc thử lại sau.',0);}
+  }catch{throw new ApiError('Unable to connect to the server. Check your connection and retry.',0);}
   const data:unknown=await response.json().catch(()=>null);
   if(!response.ok){
     const raw=(data && typeof data==='object' && 'message' in data)?(data as {message:unknown}).message:undefined;
     const detail=Array.isArray(raw)?raw.join('; '):typeof raw==='string'?raw:'';
-    if(response.status===401)throw new ApiError(path==='/auth/login'?'Email hoặc mật khẩu chưa đúng. Hãy kiểm tra lại tài khoản được cấp.':'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.',401);
-    if(response.status===403)throw new ApiError(detail||'Bạn không được cấp quyền thực hiện thao tác này.',403);
-    if(response.status>=500)throw new ApiError('Dịch vụ đang gặp sự cố. Vui lòng thử lại sau hoặc kiểm tra trạng thái backend.',response.status);
-    throw new ApiError(detail||'Yêu cầu không thành công (HTTP '+response.status+').',response.status);
+    if(response.status===401)throw new ApiError(path==='/auth/login'?'Incorrect email or password.':'Session expired. Sign in again.',401);
+    if(response.status===403)throw new ApiError(detail||'Access denied.',403);
+    if(response.status>=500)throw new ApiError('Service unavailable. Retry or check the backend.',response.status);
+    throw new ApiError(detail||'Request failed (HTTP '+response.status+').',response.status);
   }
-  if(data===null)throw new ApiError('Máy chủ trả về dữ liệu không hợp lệ.',502);
+  if(data===null)throw new ApiError('Invalid server response.',502);
   return data as T;
 }
 const SESSION_KEY='dss_session';

@@ -118,13 +118,13 @@ export function optimizeShiftAllocation(input:ShiftPlanningInput):ShiftPlanningR
   }
   const baseline=makePlan(input,reference);
   const warnings=[
-    'Đơn vị nhân sự là bác sĩ-ca; một bác sĩ làm hai ca tính thành hai đơn vị, không phải hai bác sĩ khác nhau.',
-    'Chưa có phân bổ nhân sự định danh, giới hạn giờ làm, luật lao động, chuyên khoa hoặc thời gian chờ.',
-    'Chi phí chỉ tính số bác sĩ-ca tăng so với mức giả định hiện tại; không phản ánh lương, trực, phụ cấp hay chi phí thực.',
-    'Lựa chọn tối ưu theo tổng lượt thiếu, chi phí tăng và tổng bác sĩ-ca; không xác lập ngưỡng an toàn lâm sàng.'
+    'Staffing is measured in doctor-slots; one doctor working two shifts counts as two slots, not two distinct doctors.',
+    'Individual rosters, working-hour limits, labor law, specialties and waiting times are not modeled.',
+    'Costs represent incremental doctor-slots, not actual wages or allowances.',
+    'Optimization ranks total shortfall, added cost and doctor-slots; it does not establish clinical safety thresholds.'
   ];
-  if(recommended.plannedShortfall>0)warnings.unshift('Không tìm thấy phương án đáp ứng toàn bộ nhu cầu trong ngân sách bác sĩ-ca và giới hạn phòng khám.');
-  if(input.currentDoctorSlots>input.doctorSlotBudget)warnings.push('Mức nhân sự-ca hiện tại lớn hơn ngân sách mô phỏng; phương án tham chiếu đã bị giới hạn bởi ngân sách.');
+  if(recommended.plannedShortfall>0)warnings.unshift('No allocation covers all demand within the slot budget and room limits.');
+  if(input.currentDoctorSlots>input.doctorSlotBudget)warnings.push('Reference staffing exceeds the slot budget; the baseline is capped by the budget.');
   return {inputs:input,feasibleCombinationCount:feasible.length,
     recommended,alternatives:feasible.slice(0,6),baseline,warnings,
     method:'Bounded integer enumeration of three planning windows. For each window, assigned doctors <= available doctors and rooms; sum of assigned doctor-shifts <= total slot budget. Rank by total planned shortfall, added variable cost and total slots. No stochastic probabilities or AI-driven numeric recommendations.',

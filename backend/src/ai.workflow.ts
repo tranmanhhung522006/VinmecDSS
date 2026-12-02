@@ -22,28 +22,28 @@ const numeric=(raw:string)=>Number(raw.replace(',','.'));
 export function parseLocalIntent(input:string):Intent|null{
   const q=input.trim().toLocaleLowerCase('vi-VN');
   if(!q)return null;
-  const whatIf=/(nếu|giả sử|thử|what.if|trong trường hợp)/i.test(q);
-  const demandContext=/(nhu cầu|lượt khám|bệnh nhân|ca khám|demand|khách khám)/i.test(q);
-  const pct=q.match(/(?:tăng|giảm|cao hơn|thấp hơn)\s*(?:thêm|đến|khoảng)?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%/i)
+  const whatIf=/(nếu|giả sử|thử|what.if|trong trường hợp|\bif\b|\bsuppose\b|\bassume\b)/i.test(q);
+  const demandContext=/(nhu cầu|lượt khám|bệnh nhân|ca khám|demand|khách khám|visits|patients)/i.test(q);
+  const pct=q.match(/(?:increase[sd]?|decrease[sd]?|rise[sd]?|fall[sd]?|drop[sd]?|grow[s]?|reduce[sd]?)\s*(?:by\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*%/i)||q.match(/(?:tăng|giảm|cao hơn|thấp hơn)\s*(?:thêm|đến|khoảng)?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*%/i)
     ||q.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%\s*(?:tăng|giảm)/i);
-  const absolute=q.match(/(?:lên|tới|thành|đạt|là)\s*(\d{1,5})\s*(?:lượt khám|lượt|bệnh nhân|ca khám)/i);
-  const docs=q.match(/(?:thêm|bớt|giảm|tăng thêm)\s*(\d{1,2})\s*bác sĩ/i);
-  const rooms=q.match(/(?:thêm|bớt|giảm|tăng thêm)\s*(\d{1,2})\s*phòng/i);
+  const absolute=q.match(/(?:to|at|becomes?)\s*(\d{1,5})\s*(?:visits|patients)/i)||q.match(/(?:lên|tới|thành|đạt|là)\s*(\d{1,5})\s*(?:lượt khám|lượt|bệnh nhân|ca khám)/i);
+  const docs=q.match(/(?:add|remove|reduce|increase|decrease)\s*(?:by\s*)?(\d{1,2})\s*(?:more\s*)?doctors?/i)||q.match(/(?:thêm|bớt|giảm|tăng thêm)\s*(\d{1,2})\s*bác sĩ/i);
+  const rooms=q.match(/(?:add|remove|reduce|increase|decrease)\s*(?:by\s*)?(\d{1,2})\s*(?:more\s*)?(?:clinic\s*)?rooms?/i)||q.match(/(?:thêm|bớt|giảm|tăng thêm)\s*(\d{1,2})\s*phòng/i);
   if(whatIf||((pct||absolute)&&demandContext)||docs||rooms){
     const out=emptyIntent('what_if');
     if(pct&&(whatIf||demandContext)){
       const value=numeric(pct[1]);
-      out.demandChangePercent=/(giảm|thấp hơn)/i.test(q)?-value:value;
+      out.demandChangePercent=/(giảm|thấp hơn|decrease|fall|drop|reduce)/i.test(pct[0])||/(giảm|thấp hơn)/i.test(q)?-value:value;
     }
     if(absolute&&demandContext)out.absoluteDemand=Number(absolute[1]);
-    if(docs){const n=Number(docs[1]);out.doctorDelta=/(bớt|giảm)/i.test(docs[0])?-n:n;}
-    if(rooms){const n=Number(rooms[1]);out.roomDelta=/(bớt|giảm)/i.test(rooms[0])?-n:n;}
+    if(docs){const n=Number(docs[1]);out.doctorDelta=/(bớt|giảm|remove|reduce|decrease)/i.test(docs[0])?-n:n;}
+    if(rooms){const n=Number(rooms[1]);out.roomDelta=/(bớt|giảm|remove|reduce|decrease)/i.test(rooms[0])?-n:n;}
     if(out.demandChangePercent!==null||out.absoluteDemand!==null||docs||rooms)return out;
     if(whatIf)return null; // Ask the model to interpret complex conditional scenarios
   }
-  if(/so sánh|đánh đổi|chi phí|tiết kiệm|cost|compare/i.test(q))return emptyIntent('compare');
-  if(/rủi ro|nguy cơ|quá tải|thiếu hụt|risk/i.test(q))return emptyIntent('risk');
-  if(/phê duyệt|quyết định|manager|nên duyệt|tóm tắt/i.test(q))return emptyIntent('decision_brief');
+  if(/so sánh|đánh đổi|chi phí|tiết kiệm|cost|compare|trade.off/i.test(q))return emptyIntent('compare');
+  if(/rủi ro|nguy cơ|quá tải|thiếu hụt|risk|overload|shortfall/i.test(q))return emptyIntent('risk');
+  if(/phê duyệt|quyết định|manager|nên duyệt|tóm tắt|approve|approval|summarize|summary/i.test(q))return emptyIntent('decision_brief');
   return null; // Let a model interpret non-trivial natural-language intent
 }
 export function validateIntent(value:unknown):Intent|null{
@@ -118,21 +118,21 @@ export function computePreview(facts:ScenarioFacts,intent:Intent):WhatIfPreview|
 }
 export function dynamicFallback(facts:ScenarioFacts,intent:Intent,preview:WhatIfPreview|null):string{
   const previous=(facts.recommendation as {recommended:Alternative|null}).recommended;
-  if(intent.kind==='clarify')return 'Bạn muốn thay đổi số lượt khám, số bác sĩ hay số phòng? Hãy nêu rõ mức thay đổi, ví dụ “Nếu nhu cầu tăng 20% thì sao?”.';
+  if(intent.kind==='clarify')return 'Specify a change in visits, doctors or rooms, for example: What if demand increases by 20%?';
   if(preview){
     const rec=preview.recommended;
-    return 'Trong kịch bản giả định này, nhu cầu là '+preview.projectedDemand+' lượt (ban đầu '+preview.originalDemand+'). '+
-      (rec?'Phương án được xếp hạng cao nhất là '+rec.doctors+' bác sĩ, công suất '+rec.capacity+' lượt, thiếu '+rec.gap+' lượt, chi phí bổ sung '+rec.addedCostVnd.toLocaleString('vi-VN')+' ₫.':'Không có phương án phù hợp giới hạn nguồn lực.')+
-      (preview.requestedOption?' Phương án bạn hỏi với '+preview.requestedOption.doctors+' bác sĩ '+(preview.requestedOption.eligible?'hợp lệ':'vượt giới hạn nguồn lực')+'.':'')+
-      ' Đây chỉ là phép tính What-if, chưa lưu hoặc phê duyệt.';
+    return 'Projected demand: '+preview.projectedDemand+' visits (original demand: '+preview.originalDemand+'). '+
+      (rec?'The top-ranked option uses '+rec.doctors+' doctors, with capacity of '+rec.capacity+' visits, a shortfall of '+rec.gap+' visits and additional cost of '+rec.addedCostVnd.toLocaleString('en-GB')+' VND.':'No option satisfies resource limits.')+
+      (preview.requestedOption?' The requested option with '+preview.requestedOption.doctors+' doctors is '+(preview.requestedOption.eligible?'feasible':'outside resource limits')+'.':'')+
+      ' What-if results are neither saved nor approved.';
   }
-  if(intent.kind==='risk')return 'Cần xem xét mức thiếu công suất và giới hạn nhân sự/phòng khám. '+(previous?'Phương án '+previous.doctors+' bác sĩ thiếu '+previous.gap+' lượt; công suất '+previous.capacity+' lượt.':'Chưa có phương án hợp lệ.')+' Mô hình không có dữ liệu ca trực và ưu tiên bệnh nhân.';
-  if(intent.kind==='compare')return 'So sánh các phương án hợp lệ cần đánh giá đồng thời công suất đáp ứng, chi phí thêm và số lượt thiếu hụt. '+(previous?'Phương án ưu tiên có '+previous.doctors+' bác sĩ, chi phí thêm '+previous.addedCostVnd.toLocaleString('vi-VN')+' ₫.':'Chưa có phương án hợp lệ.')+' Bảng so sánh bên dưới là nguồn số liệu chính thức của DSS.';
-  if(intent.kind==='decision_brief')return 'Trước khi phê duyệt, Manager cần đối chiếu '+facts.demand+' lượt khám dự kiến với số bác sĩ và phòng khả dụng. '+(previous?'DSS ưu tiên '+previous.doctors+' bác sĩ nhưng không tự phê duyệt.':'Chưa có phương án đáp ứng ràng buộc.')+' Kiểm tra lại lịch trực thực tế và giả định năng suất.';
-  return 'Với nhu cầu giả lập '+facts.demand+' lượt khám, '+(previous?'DSS đề xuất '+previous.doctors+' bác sĩ và công suất '+previous.capacity+' lượt.':'không có phương án thỏa ràng buộc.')+' Bạn có thể hỏi về chi phí, quá tải hoặc thử một mức tăng nhu cầu mới.';
+  if(intent.kind==='risk')return 'Review capacity shortfalls and staffing and room limits. '+(previous?'The option with '+previous.doctors+' doctors has a shortfall of '+previous.gap+' visits and capacity of '+previous.capacity+' visits.':'No feasible option.')+' Shift schedules and patient priorities are not modeled.';
+  if(intent.kind==='compare')return 'Compare feasible options by capacity, additional cost and unmet demand. '+(previous?'The preferred option uses '+previous.doctors+' doctors at an additional cost of '+previous.addedCostVnd.toLocaleString('en-GB')+' VND.':'No feasible option.');
+  if(intent.kind==='decision_brief')return 'Before approval, the manager must verify resources against expected demand of '+facts.demand+' visits. '+(previous?'DSS recommends '+previous.doctors+' doctors but does not approve decisions automatically.':'No feasible option.')+' Verify staffing and productivity assumptions.';
+  return 'For synthetic demand of '+facts.demand+' visits, '+(previous?'DSS recommends '+previous.doctors+' doctors with capacity of '+previous.capacity+' visits.':'no option satisfies the constraints.')+' You can ask about cost, overload risk or demand changes.';
 }
 export function cacheKey(userId:string,facts:ScenarioFacts,question:string,history:ChatTurn[],model:string):string{
-  return createHash('sha256').update(JSON.stringify({v:7,userId,scenarioId:facts.id,demand:facts.demand,
+  return createHash('sha256').update(JSON.stringify({v:8,userId,scenarioId:facts.id,demand:facts.demand,
     assumptions:facts.assumptions,recommendation:facts.recommendation,
     question:question.trim().toLowerCase(),history,model})).digest('hex');
 }

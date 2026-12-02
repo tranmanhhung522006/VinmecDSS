@@ -73,11 +73,11 @@ export function optimizeCapacity(input:PlanningInput):PlanningResult{
     return {deltaPercent,demand,doctors:choice.doctors,planningShortfall:choice.planningShortfall,addedCostVnd:choice.addedCostVnd};
   });
   const warnings:string[]=[];
-  if(!current)warnings.push('Số bác sĩ hiện tại vượt giới hạn bác sĩ hoặc phòng đang cấu hình trong mô phỏng.');
-  if(recommended.planningShortfall>0)warnings.push('Không phương án nào đáp ứng nhu cầu ở mức sử dụng mục tiêu; cần xem lại các giả định hoặc nguồn lực.');
-  if(recommended.physicalShortfall>0)warnings.push('Ngay cả công suất vật lý giả định cũng chưa đáp ứng đủ nhu cầu.');
-  if(input.targetUtilizationPercent<100)warnings.push('Mức sử dụng mục tiêu là tham số kế hoạch do người dùng đặt; không phải ngưỡng an toàn lâm sàng được kiểm chứng.');
-  warnings.push('Năng suất, số phòng và chi phí là giả định tổng hợp; không bao gồm chuyên khoa, ca trực, thời gian chờ hay bệnh nhân thực.');
+  if(!current)warnings.push('Current staffing exceeds the configured doctor or room limits.');
+  if(recommended.planningShortfall>0)warnings.push('No option covers demand at target utilization. Review assumptions or resources.');
+  if(recommended.physicalShortfall>0)warnings.push('Even physical capacity cannot cover demand.');
+  if(input.targetUtilizationPercent<100)warnings.push('Target utilization is a planning assumption, not a validated clinical safety threshold.');
+  warnings.push('Productivity, rooms and costs are aggregate assumptions; specialties, shifts, waiting times and actual patients are excluded.');
   return {inputs:input,searchSpace:options.length,options:rankedOptions,recommended,current,sensitivity,warnings,
     method:'Enumerate all integer staffing counts up to min(availableDoctors, rooms); rank by planned shortfall, incremental cost and staffing count. No external solver or AI alters numerical results.',
     synthetic:true,persisted:false};

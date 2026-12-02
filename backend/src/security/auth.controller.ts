@@ -23,14 +23,14 @@ export class AuthController {
     return {accessToken:token,user:{name:user.name,email:user.email,role:user.role}};
   }
   @Post('demo-login') async demoLogin(@Body() input:DemoLoginDto,@Req() req:any){
-    if(!demoAccessEnabled())throw new ForbiddenException('Chế độ chọn vai trò demo chưa được bật.');
+    if(!demoAccessEnabled())throw new ForbiddenException('Passwordless demo access is disabled.');
     const account=demoAccount(input.role);
-    if(!account)throw new ForbiddenException('Vai trò demo không hợp lệ.');
+    if(!account)throw new ForbiddenException('Invalid demo role.');
     const ip=String(req.ip||req.socket?.remoteAddress||'unknown');
-    if(this.demoAttempts.isBlocked(ip))throw new ForbiddenException('Quá nhiều lần chuyển vai trò. Thử lại sau 15 phút.');
+    if(this.demoAttempts.isBlocked(ip))throw new ForbiddenException('Too many role switches. Try again in 15 minutes.');
     this.demoAttempts.recordFailure(ip);
     const user=await this.db.user.upsert({where:{email:account.email},update:{},create:{...account,passwordHash:'!demo-login-only'}});
-    if(!user.active||user.role!==account.role||user.passwordHash!=='!demo-login-only')throw new ForbiddenException('Tài khoản demo không khả dụng.');
+    if(!user.active||user.role!==account.role||user.passwordHash!=='!demo-login-only')throw new ForbiddenException('Demo account unavailable.');
     return this.sessionFor(user);
   }
 

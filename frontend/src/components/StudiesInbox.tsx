@@ -9,11 +9,11 @@ type Study={
   outputSnapshot:{recommended?:Recommendation};
   review:{action:'APPROVED'|'REJECTED';rationale:string;createdAt:string;actor:{name:string}}|null;
 };
-const fmt=(n:number)=>new Intl.NumberFormat('vi-VN').format(n);
+const fmt=(n:number)=>new Intl.NumberFormat('en-GB').format(n);
 export default function StudiesInbox({token,role}:{token:string;role:string}){
   const [records,setRecords]=useState<Study[]>([]);
   const [active,setActive]=useState<string|null>(null);
-  const [rationale,setRationale]=useState('Đã xem xét giả định mô hình, rủi ro thiếu công suất và chi phí bổ sung.');
+  const [rationale,setRationale]=useState('Reviewed model assumptions, capacity shortfall risk and additional cost.');
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -21,49 +21,49 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
   async function refresh(){
     setLoading(true);setError('');
     try{setRecords(await request<Study[]>('/studies','GET',undefined,token));}
-    catch(e){setError(e instanceof Error?e.message:'Không tải được hồ sơ phân tích');}
+    catch(e){setError(e instanceof Error?e.message:'Unable to load studies');}
     finally{setLoading(false);}
   }
   useEffect(()=>{void refresh();},[token]);
   async function review(study:Study,action:'APPROVED'|'REJECTED'){
     if(!['MANAGER','DEMO'].includes(role)||busy||study.review)return;
-    if(rationale.trim().length<10){setError('Cần ghi lý do tối thiểu 10 ký tự.');return;}
+    if(rationale.trim().length<10){setError('Enter a rationale of at least 10 characters.');return;}
     setBusy(true);setError('');setNotice('');
     try{
       await request('/studies/'+encodeURIComponent(study.id)+'/review','POST',{action,rationale},token);
-      setNotice('Quyết định đã được lưu và khóa.');setActive(null);await refresh();
-    }catch(e){setError(e instanceof Error?e.message:'Không thể lưu quyết định');}
+      setNotice('Decision saved and finalized.');setActive(null);await refresh();
+    }catch(e){setError(e instanceof Error?e.message:'Unable to save decision');}
     finally{setBusy(false);}
   }
   return <div className="study-workspace">
     <section className="card panel">
-      <div className="panel-head"><div><div className="micro">HỒ SƠ QUYẾT ĐỊNH</div><h2>Hồ sơ phân tích & phê duyệt</h2><p className="muted">Xem hồ sơ đã lưu. Manager hoặc Demo được duyệt hoặc từ chối, mỗi hồ sơ một lần.</p></div>
-        <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/> Làm mới</button></div>
+      <div className="panel-head"><div><div className="micro">DECISION RECORDS</div><h2>Analysis & Review</h2><p className="muted">Manager or Demo can approve or reject each study once.</p></div>
+        <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
       {error&&<p role="alert" className="lab-error">{error}</p>}
       {notice&&<p className="study-notice" role="status">{notice}</p>}
-      {loading?<p className="muted">Đang tải hồ sơ đã lưu…</p>:records.length===0?<div className="empty"><ClipboardCheck size={28}/><p>Chưa có hồ sơ. Chạy Capacity Planning hoặc Phân bổ bác sĩ-ca và chọn lưu phân tích.</p></div>:
+      {loading?<p className="muted">Loading saved studies…</p>:records.length===0?<div className="empty"><ClipboardCheck size={28}/><p>No studies. Save an analysis from Capacity Planning or Shift Allocation.</p></div>:
         <div className="study-list">{records.map(study=>{
           const output=study.outputSnapshot?.recommended;
           const pending=!study.review;
           return <article key={study.id} className="study-item">
             <div className="study-item-head"><div><div className="micro">{study.kind==='CAPACITY'?'CAPACITY PLANNING':'SHIFT ALLOCATION'} · v{study.modelVersion}</div><h3>{study.name}</h3>
-              <p className="muted">Tạo bởi {study.author.name} · {new Date(study.createdAt).toLocaleString('vi-VN')}</p></div>
-              <span className={'pill '+(pending?'neutral':study.review?.action==='APPROVED'?'good':'bad')}>{pending?'CHỜ DUYỆT':study.review?.action==='APPROVED'?'ĐÃ DUYỆT':'ĐÃ TỪ CHỐI'}</span>
+              <p className="muted">Created by {study.author.name} · {new Date(study.createdAt).toLocaleString('en-GB')}</p></div>
+              <span className={'pill '+(pending?'neutral':study.review?.action==='APPROVED'?'good':'bad')}>{pending?'PENDING':study.review?.action==='APPROVED'?'APPROVED':'REJECTED'}</span>
             </div>
-            <div className="study-summary"><span>Phân bổ đề xuất: <strong>{output?.doctors??output?.totalDoctorSlots??'—'} {study.kind==='CAPACITY'?'bác sĩ':'bác sĩ-ca'}</strong></span>
-              <span>Thiếu hụt kế hoạch: <strong>{fmt(output?.planningShortfall??output?.plannedShortfall??0)} lượt</strong></span>
-              <span>Chi phí tăng: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
+            <div className="study-summary"><span>Recommended allocation: <strong>{output?.doctors??output?.totalDoctorSlots??'—'} {study.kind==='CAPACITY'?'doctors':'doctor-slots'}</strong></span>
+              <span>Planned shortfall: <strong>{fmt(output?.planningShortfall??output?.plannedShortfall??0)} visits</strong></span>
+              <span>Added cost: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
             {study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
               ['MANAGER','DEMO'].includes(role)?<div className="study-review-form">
-                {active===study.id?<><label className="field">Lý do quyết định<textarea rows={2} maxLength={500} minLength={10} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
-                  <div className="button-row"><button type="button" className="secondary danger" disabled={busy} onClick={()=>void review(study,'REJECTED')}>Từ chối</button>
-                    <button type="button" className="primary" disabled={busy} onClick={()=>void review(study,'APPROVED')}>Phê duyệt</button>
-                    <button type="button" className="secondary" onClick={()=>setActive(null)}>Hủy</button></div></>:
-                  <button type="button" className="secondary" onClick={()=>setActive(study.id)}>Xem xét & quyết định</button>}
-              </div>:<p className="lab-caption">Hồ sơ đang chờ Manager kiểm tra và phê duyệt.</p>}
+                {active===study.id?<><label className="field">Decision rationale<textarea rows={2} maxLength={500} minLength={10} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
+                  <div className="button-row"><button type="button" className="secondary danger" disabled={busy} onClick={()=>void review(study,'REJECTED')}>Reject</button>
+                    <button type="button" className="primary" disabled={busy} onClick={()=>void review(study,'APPROVED')}>Approve</button>
+                    <button type="button" className="secondary" onClick={()=>setActive(null)}>Cancel</button></div></>:
+                  <button type="button" className="secondary" onClick={()=>setActive(study.id)}>Review & decide</button>}
+              </div>:<p className="lab-caption">Awaiting manager review.</p>}
           </article>;
         })}</div>}
     </section>
-    <section className="card panel lab-limitations"><div className="micro">LƯU Ý</div><p><ShieldAlert size={15}/> Phê duyệt chỉ là quyết định trong mô hình học thuật; không tự động tạo lịch trực, phân công bác sĩ hay thực thi tại bệnh viện.</p></section>
+    <section className="card panel lab-limitations"><div className="micro">SCOPE</div><p><ShieldAlert size={15}/> Approval records a simulated decision only; it does not schedule staff or execute hospital operations.</p></section>
   </div>;
 }
