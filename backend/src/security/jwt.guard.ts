@@ -1,6 +1,7 @@
 import {Injectable,CanActivate,ExecutionContext,UnauthorizedException} from '@nestjs/common';
 import {JwtService} from '@nestjs/jwt';
 import {Database} from '../infrastructure/database';
+import {demoAccessEnabled,isDemoAccount} from './demo-access';
 import {sessionIsValid,tokenDigest} from './session.logic';
 
 @Injectable()
@@ -18,6 +19,7 @@ export class JwtGuard implements CanActivate {
         throw new UnauthorizedException('Session was revoked or expired');
       const user=await this.db.user.findUnique({where:{id:claims.sub}});
       if(!user||!user.active)throw new UnauthorizedException();
+      if((isDemoAccount(user.email)||user.role==='DEMO')&&!demoAccessEnabled())throw new UnauthorizedException('Demo access disabled');
       req.user={id:user.id,email:user.email,role:user.role};
       return true;
     }catch{

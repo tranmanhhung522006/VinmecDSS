@@ -12,6 +12,7 @@ enum Role {
   COORDINATOR
   ANALYST
   ADMIN
+  DEMO
 }
 enum DecisionAction {
   APPROVED

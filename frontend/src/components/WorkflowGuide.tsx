@@ -8,7 +8,7 @@ const steps=[
 ];
 export default function WorkflowGuide({role,current,hasScenario,hasDecision,onNavigate}:Props){
   return <section className="card panel guided-workflow" aria-label="Quy trình sử dụng hệ thống">
-    <div className="panel-head"><div><div className="micro">BẮT ĐẦU TẠI ĐÂY</div><h2>Quy trình sử dụng trong 4 bước</h2><p className="muted">Đi từ dữ liệu lịch sử đến lựa chọn nguồn lực và quyết định quản lý.</p></div><span className="workflow-mode">{role==='VIEWER'?'Chế độ xem thử':role==='MANAGER'?'Quyền phê duyệt':'Quyền phân tích'}</span></div>
+    <div className="panel-head"><div><div className="micro">BẮT ĐẦU TẠI ĐÂY</div><h2>Quy trình sử dụng trong 4 bước</h2><p className="muted">Đi từ dữ liệu lịch sử đến lựa chọn nguồn lực và quyết định quản lý.</p></div><span className="workflow-mode">{role==='VIEWER'?'Chế độ xem thử':['MANAGER','DEMO'].includes(role)?'Quyền phê duyệt':'Quyền phân tích'}</span></div>
     <div className="guided-grid">{steps.map(step=>{
       const done=step.id===1||step.id===2&&hasScenario||step.id===3&&hasScenario||step.id===4&&hasDecision;
       const Icon=step.icon;

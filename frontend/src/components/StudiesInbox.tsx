@@ -26,7 +26,7 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
   }
   useEffect(()=>{void refresh();},[token]);
   async function review(study:Study,action:'APPROVED'|'REJECTED'){
-    if(role!=='MANAGER'||busy||study.review)return;
+    if(!['MANAGER','DEMO'].includes(role)||busy||study.review)return;
     if(rationale.trim().length<10){setError('Cần ghi lý do tối thiểu 10 ký tự.');return;}
     setBusy(true);setError('');setNotice('');
     try{
@@ -37,7 +37,7 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
   }
   return <div className="study-workspace">
     <section className="card panel">
-      <div className="panel-head"><div><div className="micro">HỒ SƠ QUYẾT ĐỊNH</div><h2>Hồ sơ phân tích & phê duyệt</h2><p className="muted">Xem hồ sơ đã lưu. Chỉ Manager được duyệt hoặc từ chối, mỗi hồ sơ một lần.</p></div>
+      <div className="panel-head"><div><div className="micro">HỒ SƠ QUYẾT ĐỊNH</div><h2>Hồ sơ phân tích & phê duyệt</h2><p className="muted">Xem hồ sơ đã lưu. Manager hoặc Demo được duyệt hoặc từ chối, mỗi hồ sơ một lần.</p></div>
         <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/> Làm mới</button></div>
       {error&&<p role="alert" className="lab-error">{error}</p>}
       {notice&&<p className="study-notice" role="status">{notice}</p>}
@@ -54,7 +54,7 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
               <span>Thiếu hụt kế hoạch: <strong>{fmt(output?.planningShortfall??output?.plannedShortfall??0)} lượt</strong></span>
               <span>Chi phí tăng: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
             {study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
-              role==='MANAGER'?<div className="study-review-form">
+              ['MANAGER','DEMO'].includes(role)?<div className="study-review-form">
                 {active===study.id?<><label className="field">Lý do quyết định<textarea rows={2} maxLength={500} minLength={10} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
                   <div className="button-row"><button type="button" className="secondary danger" disabled={busy} onClick={()=>void review(study,'REJECTED')}>Từ chối</button>
                     <button type="button" className="primary" disabled={busy} onClick={()=>void review(study,'APPROVED')}>Phê duyệt</button>
