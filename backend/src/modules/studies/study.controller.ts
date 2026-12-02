@@ -45,7 +45,7 @@ export class StudyController {
       try{
         const result=optimizeCapacity({
           demand:computeDemand(input.baselineDemand,input.growthPercent),
-          currentDoctors:d.activeDoctors,
+          currentDoctors:input.currentDoctors??d.activeDoctors,
           availableDoctors:input.availableDoctors??d.availableDoctors,
           rooms:input.rooms??d.rooms,
           visitsPerDoctor:input.visitsPerDoctor??d.visitsPerDoctor,
@@ -53,9 +53,9 @@ export class StudyController {
           targetUtilizationPercent:input.targetUtilizationPercent
         });
         output={...result,robustness:analyzeDecisionRobustness(result.inputs,result.recommended.doctors),persisted:true};
+        snapshot={baselineDemand:input.baselineDemand,growthPercent:input.growthPercent,currentDoctors:result.inputs.currentDoctors,availableDoctors:result.inputs.availableDoctors,rooms:result.inputs.rooms,visitsPerDoctor:result.inputs.visitsPerDoctor,extraDoctorCost:result.inputs.extraDoctorCost,targetUtilizationPercent:result.inputs.targetUtilizationPercent};
       }catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid capacity assumptions');}
       modelId='optimization.capacity-enumeration';
-      snapshot=input;
     }else if(body.kind==='SHIFT'){
       const input=validated(ShiftAllocationDto,body.input);
       try{output={...optimizeShiftAllocation(input),persisted:true};}

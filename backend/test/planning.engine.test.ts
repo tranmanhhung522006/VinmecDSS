@@ -41,3 +41,12 @@ test('rejects out-of-range or fractional staffing and zero productivity',()=>{
   assert.throws(()=>optimizeCapacity({...base,availableDoctors:1.5}));
   assert.throws(()=>optimizeCapacity({...base,visitsPerDoctor:0}));
 });
+
+test('custom current staffing sets incremental cost for planning and sensitivity',()=>{
+  const r=optimizeCapacity({...base,currentDoctors:5});
+  assert.equal(r.recommended.doctors,9);
+  assert.equal(r.recommended.addedCostVnd,3600000);
+  assert.equal(r.current?.doctors,5);
+  assert.equal(r.sensitivity.find(s=>s.deltaPercent===0)?.addedCostVnd,3600000);
+  assert.equal(optimizeCapacity({...base,currentDoctors:10}).recommended.addedCostVnd,0);
+});

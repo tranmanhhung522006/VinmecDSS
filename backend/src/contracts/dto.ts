@@ -20,6 +20,7 @@ export class CapacityLabDto {
   @IsInt() @Min(0) @Max(100000) baselineDemand!:number;
   @IsNumber() @Min(-100) @Max(300) growthPercent!:number;
   @IsInt() @Min(50) @Max(100) targetUtilizationPercent!:number;
+  @IsOptional() @IsInt() @Min(1) @Max(40) currentDoctors?:number;
   @IsOptional() @IsInt() @Min(1) @Max(40) availableDoctors?:number;
   @IsOptional() @IsInt() @Min(1) @Max(40) rooms?:number;
   @IsOptional() @IsInt() @Min(1) @Max(200) visitsPerDoctor?:number;

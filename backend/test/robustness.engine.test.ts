@@ -49,3 +49,10 @@ test('all 25 scenario results are consistent with assumed capacity',()=>{
     assert.equal(row.robustShortfall,Math.max(0,row.demand-Math.floor(report.robustDoctors*row.visitsPerDoctor)));
   }
 });
+
+test('stress options use the submitted current staffing baseline',()=>{
+  const input={...base,currentDoctors:5};
+  const r=analyzeDecisionRobustness(input,9);
+  assert.equal(r.base.addedCostVnd,3600000);
+  assert.equal(r.robust.addedCostVnd,4500000);
+});
