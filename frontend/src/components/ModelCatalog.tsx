@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n';
 import {useEffect,useState} from 'react';
 import {BookOpen,RefreshCw,ShieldCheck} from 'lucide-react';
 import {request} from '../lib/api';
@@ -20,18 +21,18 @@ export default function ModelCatalog(){
   }
   useEffect(()=>{void load();},[]);
   return <section className="card panel model-catalog">
-    <div className="panel-head"><div><div className="micro">MODEL MANAGEMENT / GOVERNANCE</div>
-      <h2>DSS Model Catalog</h2>
+    <div className="panel-head"><div><div className="micro">{tr("MODEL MANAGEMENT / GOVERNANCE")}</div>
+      <h2>{tr("DSS Model Catalog")}</h2>
       
-    </div><button type="button" className="secondary" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/> Reload</button></div>
-    {loading&&!data&&<p className="muted">Loading model metadata…</p>}
-    {error&&<div role="alert" className="alert error">{error}</div>}
+    </div><button type="button" className="secondary" disabled={loading} onClick={()=>void load()}><RefreshCw size={15}/> {tr("Reload")}</button></div>
+    {loading&&!data&&<p className="muted">{tr("Loading model metadata…")}</p>}
+    {error&&<div role="alert" className="alert error">{tr(error)}</div>}
     {data&&<>
-      <div className="catalog-banner"><ShieldCheck size={17}/><span><strong>{data.models.length} models / analytical components</strong> · Synthetic aggregate data · {data.clinicalUseAllowed?'Approved for clinical use':'Not for clinical use'}</span></div>
+      <div className="catalog-banner"><ShieldCheck size={17}/><span><strong>{data.models.length} models / analytical components</strong> · Synthetic aggregate data · {data.clinicalUseAllowed?tr("Approved for clinical use"):tr("Not for clinical use")}</span></div>
       <div className="catalog-grid">{data.models.map(item=><article key={item.id} className="catalog-item">
         <div className="catalog-top"><span>{item.family}</span><small>v{item.version}</small></div>
-        <h3>{item.name}</h3><div className="catalog-type">{item.type==='OPTIONAL_LLM'?'AI-assisted explanation':item.type==='STATISTICAL_BASELINE'?'Baseline forecasting model':'Deterministic model'}</div>
-        <details className="method"><summary>Validation and limitations</summary><dl><dt>Validation</dt><dd>{item.qualityControl}</dd><dt>Limitations</dt><dd>{item.limitations}</dd></dl></details>
+        <h3>{item.name}</h3><div className="catalog-type">{item.type==='OPTIONAL_LLM'?tr("AI-assisted explanation"):item.type==='STATISTICAL_BASELINE'?tr("Baseline forecasting model"):tr("Deterministic model")}</div>
+        <details className="method"><summary>{tr("Validation and limitations")}</summary><dl><dt>{tr("Validation")}</dt><dd>{item.qualityControl}</dd><dt>{tr("Limitations")}</dt><dd>{item.limitations}</dd></dl></details>
         <div className="catalog-source"><BookOpen size={13}/><code>{item.implementation}</code></div>
       </article>)}</div>
       
