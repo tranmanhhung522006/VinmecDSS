@@ -69,7 +69,7 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
       <p className="muted">{tr("Aggregate data · PostgreSQL")}</p>
     </div><Database size={21} className="muted"/></div>
     <div className="visit-history-meta">
-      <span><CalendarDays size={15}/>{data?fmt(data.totalDays)+' recorded days':loading?'Loading data…':'—'}</span>
+      <span><CalendarDays size={15}/>{data?fmt(data.totalDays)+' recorded days':loading?tr("Loading data…"):'—'}</span>
       <span><ShieldCheck size={15}/>{tr("Synthetic aggregate data · No patient records")}</span>
     </div>
     {canEdit?<form onSubmit={save} className="visit-history-form">
@@ -90,19 +90,19 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
       </label>
       <div className="visit-history-actions"><span>{tr("Daily total:")} <strong>{fmt(morning+afternoon)} {tr("visits")}</strong></span>
         <button type="submit" className="primary" disabled={saving||!day||morning<0||afternoon<0||morning+afternoon>100000}>
-          <Save size={15}/>{saving?'Saving…':tr("Save observation")}
+          <Save size={15}/>{saving?tr("Saving…"):tr("Save observation")}
         </button>
       </div>
     </form>:<p className="visit-history-readonly">{tr("Read-only. Sign in as Manager, Admin or Demo to edit.")}</p>}
-    {error&&<p className="lab-error" role="alert">{error}</p>}
-    {notice&&<p className="study-notice" role="status">{notice}</p>}
+    {error&&<p className="lab-error" role="alert">{tr(error)}</p>}
+    {notice&&<p className="study-notice" role="status">{tr(notice)}</p>}
     <div className="visit-history-listhead"><div><strong>{tr("Daily Visit Records")}</strong></div>
       <input type="search" aria-label={tr("Filter observation dates")} placeholder={tr("Search YYYY-MM-DD")} value={search} onChange={e=>setSearch(e.target.value)}/></div>
     <div className="table-wrap visit-history-scroll">
       <table><thead><tr><th>{tr("Date")}</th><th>{tr("Morning")}</th><th>{tr("Afternoon")}</th><th>{tr("Total visits")}</th>{canEdit&&<th>{tr("Actions")}</th>}</tr></thead>
       <tbody>{rows.map(row=><tr key={row.day}><td>{row.day}</td><td>{fmt(row.morningVisits)}</td><td>{fmt(row.afternoonVisits)}</td>
         <td><strong>{fmt(row.totalVisits)}</strong></td>{canEdit&&<td><button className="secondary" type="button" onClick={()=>pick(row)}>{tr("Edit")}</button></td>}</tr>)}
-        {!rows.length&&<tr><td colSpan={canEdit?5:4}>{loading?'Loading…':tr("No matching dates.")}</td></tr>}
+        {!rows.length&&<tr><td colSpan={canEdit?5:4}>{loading?tr("Loading…"):tr("No matching dates.")}</td></tr>}
       </tbody></table></div>
     {canEdit&&changes.length>0&&<details className="visit-history-audit"><summary><History size={15}/> Data change log ({changes.length} recent changes)</summary>
       <div className="table-wrap"><table><thead><tr><th>{tr("Date")}</th><th>{tr("Before (AM/PM)")}</th><th>{tr("After (AM/PM)")}</th><th>{tr("Updated by")}</th><th>{tr("Notes")}</th></tr></thead>
