@@ -3,7 +3,8 @@ import test from 'node:test';
 import {getModelCatalog,MODEL_CATALOG} from '../src/models/model.catalog';
 test('model registry contains distinct, documented and safely scoped models',()=>{
   const ids=MODEL_CATALOG.map(x=>x.id);
-  assert.equal(ids.length,10);
+  assert.equal(ids.length,11);
+  assert.ok(ids.includes('validation.priority-what-if-grid'));
   assert.ok(ids.includes('optimization.priority-outpatient'));
   assert.equal(new Set(ids).size,ids.length);
   for(const x of MODEL_CATALOG){
