@@ -1,23 +1,41 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {request} from '../lib/api';
-import {AlertTriangle,ArrowRight,Calculator,ShieldCheck} from 'lucide-react';
+import {AlertTriangle,ArrowRight,Calculator,ShieldCheck,CalendarDays,CalendarClock} from 'lucide-react';
 type WindowInput={routine:number;urgent:number;visitsPerDoctor:number;maxDoctors:number};
 type Input={specialty:string;mode:'daily'|'shift';availableDoctors:number;qualifiedDoctors:number;reserveDoctors:number;currentDoctors:number;rooms:number;utilization:number;urgentMultiplier:number;extraDoctorCost:number;windows:WindowInput[]};
 type Allocation={name:string;doctors:number;doctorIds:string[];routine:number;urgent:number;urgentServed:number;routineServed:number;urgentShortfall:number;routineShortfall:number;capacity:number;workload:number};
 type Plan={assignments:Allocation[];doctors:number;urgentShortfall:number;routineShortfall:number;plannedShortfall:number;addedCostVnd:number;capacity:number;workload:number};
 type Result={inputs:Input;recommended:Plan;options:Array<Omit<Plan,'assignments'>&{windowDoctors:number[]}>;stress:{label:string;doctors:number;urgentShortfall:number;routineShortfall:number;addedCostVnd:number;fixedDoctors:number;fixedUrgentShortfall:number;fixedRoutineShortfall:number}[];warnings:string[];reserveDeficitOnAbsence:number};
 const fmt=(n:number)=>n.toLocaleString('en-GB',{maximumFractionDigits:1});
+type ForecastEvidence={predictedVisits:number;model:string;trainingDays:number;sample?:{day:string;visits:number}[]};
+type Draft={input:Input;date:string;source:'manual'|'forecast';evidence:ForecastEvidence|null;loadedDate:string};
 const initial:Input={specialty:'General Surgery',mode:'daily',availableDoctors:10,qualifiedDoctors:10,reserveDoctors:1,currentDoctors:8,rooms:10,utilization:90,urgentMultiplier:1.5,extraDoctorCost:900000,windows:[{routine:230,urgent:0,visitsPerDoctor:30,maxDoctors:100}]};
 function NumberField({label,value,onChange,min=0,max=100,step=1}:{label:string;value:number;onChange:(n:number)=>void;min?:number;max?:number;step?:number}){return <label className="field vd-field">{label}<input type="number" required min={min} max={max} step={step} value={Number.isFinite(value)?value:''} onChange={e=>onChange(e.target.value===''?NaN:Number(e.target.value))}/></label>}
-export default function PriorityPlanning({token,onSaved,forecast,initialMode='daily'}:{token:string;onSaved:()=>void;forecast?:number;initialMode?:Input['mode']}){
- const [input,setInput]=useState<Input>(()=>initialMode==='daily'?initial:{...initial,mode:'shift',windows:[{routine:80,urgent:10,visitsPerDoctor:12,maxDoctors:100},{routine:80,urgent:10,visitsPerDoctor:12,maxDoctors:100},{routine:70,urgent:10,visitsPerDoctor:12,maxDoctors:100}]}),[advanced,setAdvanced]=useState(false),[result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+export default function PriorityPlanning({token,onSaved,forecast}:{token:string;onSaved:()=>void;forecast?:number}){
+ const [input,setInput]=useState<Input>(initial),[advanced,setAdvanced]=useState(false),[result,setResult]=useState<Result|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [status,setStatus]=useState('');
- const [date,setDate]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())),[demandSource,setDemandSource]=useState<'manual'|'forecast'>('manual'),[evidence,setEvidence]=useState<{predictedVisits:number;model:string;trainingDays:number;sample?:{day:string;visits:number}[]}|null>(null),[advice,setAdvice]=useState<{text:string;source:string}|null>(null);
+ const [date,setDate]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())),[demandSource,setDemandSource]=useState<'manual'|'forecast'>('manual'),[evidence,setEvidence]=useState<ForecastEvidence|null>(null),[advice,setAdvice]=useState<{text:string;source:string}|null>(null);
  const [forecastBusy,setForecastBusy]=useState(false),[adviceBusy,setAdviceBusy]=useState(false);
  const [loadedDate,setLoadedDate]=useState('');
+ const drafts=useRef<Partial<Record<Input['mode'],Draft>>>({});
+ const [transferNote,setTransferNote]=useState('');
  const patch=(p:Partial<Input>)=>{setInput(s=>({...s,...p}));setResult(null);setAdvice(null);setError('');setStatus('');};
  const windowPatch=(i:number,p:Partial<WindowInput>)=>{patch({windows:input.windows.map((w,j)=>{if(i!==j)return w;if(demandSource==='forecast'&&loadedDate===date&&p.urgent!==undefined&&Number.isFinite(p.urgent)){const total=Number.isFinite(w.routine+w.urgent)?w.routine+w.urgent:(input.mode==='daily'?evidence?.predictedVisits??0:Math.floor((evidence?.predictedVisits??0)/3)+(i<(evidence?.predictedVisits??0)%3?1:0));return {...w,urgent:Math.min(Math.max(0,p.urgent),total),routine:Math.max(0,total-Math.max(0,p.urgent))};}return {...w,...p};})});};
- const changeMode=(mode:Input['mode'])=>{if(mode===input.mode)return;const r=input.windows.reduce((n,w)=>n+w.routine,0),u=input.windows.reduce((n,w)=>n+w.urgent,0);const split=(n:number,i:number)=>Math.floor(n/3)+(i<n%3?1:0);patch({mode,windows:mode==='daily'?[{routine:r,urgent:u,visitsPerDoctor:30,maxDoctors:100}]:Array.from({length:3},(_,i)=>({routine:split(r,i),urgent:split(u,i),visitsPerDoctor:12,maxDoctors:100}))});};
+ const changeMode=(mode:Input['mode'],transfer=false)=>{
+  if(mode===input.mode||busy||forecastBusy||adviceBusy)return;
+  drafts.current[input.mode]={input,date,source:demandSource,evidence,loadedDate};
+  const previous=drafts.current[mode];
+  setTransferNote('');setResult(null);setAdvice(null);setError('');setStatus('');
+  if(previous&&!transfer){setInput(previous.input);setDate(previous.date);setDemandSource(previous.source);setEvidence(previous.evidence);setLoadedDate(previous.loadedDate);return;}
+  const base=transfer&&result?result.inputs:input;
+  const safe=(n:number)=>Number.isFinite(n)&&n>=0?Math.floor(n):0;
+  const r=safe(base.windows.reduce((n,w)=>n+w.routine,0)),u=safe(base.windows.reduce((n,w)=>n+w.urgent,0));
+  const split=(n:number,i:number)=>Math.floor(n/3)+(i<n%3?1:0);
+  setInput({...base,mode,windows:mode==='daily'?[{routine:r,urgent:u,visitsPerDoctor:30,maxDoctors:100}]:Array.from({length:3},(_,i)=>({routine:split(r,i),urgent:split(u,i),visitsPerDoctor:previous?.input.windows[i]?.visitsPerDoctor??12,maxDoctors:previous?.input.windows[i]?.maxDoctors??100}))});
+  setDemandSource('manual');setEvidence(null);setLoadedDate('');
+  if(mode==='shift')setTransferNote('Daily demand and resource limits copied as editable assumptions. Demand is initially split evenly. Review each window and its productivity before calculating. The daily staffing count is not a shift roster.');
+ };
+
  async function loadForecast(){if(!date)return;setForecastBusy(true);setError('');setEvidence(null);setLoadedDate('');setResult(null);setAdvice(null);try{const f=await request<{predictedVisits:number;model:string;trainingDays:number;sample?:{day:string;visits:number}[]}>('/public/forecast','POST',{targetDay:date});const split=(n:number,i:number)=>Math.floor(n/3)+(i<n%3?1:0);patch({windows:input.windows.map((w,i)=>{const total=input.mode==='daily'?f.predictedVisits:split(f.predictedVisits,i),urgent=Math.min(w.urgent,total);return {...w,routine:total-urgent,urgent};})});setEvidence(f);setLoadedDate(date);}catch(e){setError(e instanceof Error?e.message:'Forecast unavailable');}finally{setForecastBusy(false);}}
  async function explain(){if(!result||!token)return;setAdviceBusy(true);setError('');try{setAdvice(await request<{text:string;source:string}>('/ai/priority-explain','POST',result.inputs,token));}catch(e){setError(e instanceof Error?e.message:'Advisory unavailable');}finally{setAdviceBusy(false);}}
  async function calculate(){if(demandSource==='forecast'&&loadedDate!==date){setError('Load a forecast for the selected date first.');return;}setBusy(true);setError('');setResult(null);setAdvice(null);try{setResult(await request<Result>('/public/priority-plan','POST',input));}catch(e){setError(e instanceof Error?e.message:'Calculation failed');}finally{setBusy(false);}}
