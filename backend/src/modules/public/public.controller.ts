@@ -4,6 +4,7 @@ import {ForecastDto,ScenarioDto,CapacityLabDto,ShiftAllocationDto} from '../../c
 import {parseDate} from '../../shared/request-context';
 import {compareAlternatives,computeDemand,forecastByWeekdayWithEvidence} from '../../dss.engine';
 import {optimizePriority} from '../../priority.engine';
+import {analyzePriority} from '../../priority.time.engine';
 import {optimizeCapacity} from '../../planning.engine';
 import {optimizeShiftAllocation} from '../../shift.engine';
 import {analyzeDecisionRobustness} from '../../robustness.engine';
@@ -17,6 +18,7 @@ export class PublicController {
   constructor(private db: Database) {}
   private async department(){const d=await this.db.department.findFirst();if(!d)throw new ServiceUnavailableException('Database not initialized');return d;}
   @Post('priority-plan') priorityPlan(@Body() input:unknown){try{return optimizePriority(input);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid planning input');}}
+  @Post('priority-analysis') priorityAnalysis(@Body() input:unknown){try{return analyzePriority(input);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid priority analysis');}}
   @Get('model-catalog') modelCatalog(){return getModelCatalog();}
   @Get('visit-history') visitHistory(){return listVisitHistory(this.db);}
   @Get('summary') async summary(){
