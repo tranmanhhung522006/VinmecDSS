@@ -8,3 +8,6 @@ test('shift plan never reuses a doctor ID; reserve remains unassigned',()=>{cons
 test('empty demand recommends zero staff, no extra cost',()=>{const r=optimizePriority({...base,windows:[{routine:0,urgent:0,visitsPerDoctor:20,maxDoctors:10}]}).recommended;assert.equal(r.doctors,0);assert.equal(r.addedCostVnd,0);});
 test('invalid qualification and reserve are rejected',()=>{assert.throws(()=>optimizePriority({...base,qualifiedDoctors:11}));assert.throws(()=>optimizePriority({...base,reserveDoctors:9}));});
 test('stress scenarios preserve bounds and report reserve deficit',()=>{const r=optimizePriority({...base,qualifiedDoctors:1,reserveDoctors:1});assert.equal(r.reserveDeficitOnAbsence,1);assert.equal(r.stress.length,3);});
+
+test('returns ranked feasible count options and fixed-staff stress comparison',()=>{const r=optimizePriority({...base,rooms:8});assert.equal(r.options[0].doctors,r.recommended.doctors);assert.equal(new Set(r.options.map(o=>o.doctors)).size,r.options.length);assert.ok(r.options.every(o=>o.doctors<=7));assert.ok(r.stress.every(s=>s.fixedDoctors<=r.recommended.doctors&&s.urgentShortfall<=s.fixedUrgentShortfall));});
+test('reserve cannot be silently used when demand surges',()=>{const r=optimizePriority({...base,qualifiedDoctors:2,reserveDoctors:2});assert.equal(r.recommended.doctors,0);assert.ok(r.stress.every(s=>s.doctors===0));});
