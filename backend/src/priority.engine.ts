@@ -64,7 +64,7 @@ function feasiblePlans(p:LegacyPriorityInput):Plan[]{
 }
 function solve(p:LegacyPriorityInput){return feasiblePlans(p)[0];}
 function optimizeLegacyPriority(raw:unknown){
- const inputs=parseLegacyPriorityInput(raw),options=feasiblePlans(inputs),recommended=options[0];
+ const inputs=parsePriorityInput(raw),options=feasiblePlans(inputs),recommended=options[0];
  const stress=(label:string,p:LegacyPriorityInput)=>{const plan=solve(p);let left=p.qualifiedDoctors-p.reserveDoctors;const fixed=summarize(p,p.windows.map((w,i)=>{const n=Math.min(recommended.assignments[i].doctors,left,p.rooms,w.maxDoctors);left-=n;return allocation(p,w,i,n);}));return {label,doctors:plan.doctors,urgentShortfall:plan.urgentShortfall,routineShortfall:plan.routineShortfall,addedCostVnd:plan.addedCostVnd,fixedDoctors:fixed.doctors,fixedUrgentShortfall:fixed.urgentShortfall,fixedRoutineShortfall:fixed.routineShortfall};};
  const surge={...inputs,windows:inputs.windows.map(w=>({...w,routine:Math.ceil(w.routine*1.3),urgent:Math.ceil(w.urgent*1.3)}))};
  const urgentSurge={...inputs,windows:inputs.windows.map(w=>({...w,urgent:Math.ceil(w.urgent*1.5)}))};
