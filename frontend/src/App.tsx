@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
-import PriorityPlanning from './components/PriorityPlanning';
+import PriorityPlanning,{type PlanningDraft} from './components/PriorityPlanning';
 import StaffLogin from './components/StaffLogin';
 import ForecastComparisonPanel from './components/ForecastComparisonPanel';
 import HistoricalVisitsPanel from './components/HistoricalVisitsPanel';
@@ -35,14 +35,14 @@ function ForecastEvidence({forecast}:{forecast:Forecast}){
     
   </details>;
 }
-type Tab='overview'|'scenario'|'capacity'|'studies'|'ai'|'history'|'methodology'|'data';
+type Tab='overview'|'scenario'|'capacity'|'shifts'|'studies'|'ai'|'history'|'methodology'|'data';
 const roleMenus:Record<Role,Tab[]>={
-  MANAGER:['overview','studies','history','scenario','capacity','ai','data','methodology'],
-  COORDINATOR:['overview','scenario','capacity','studies','history'],
-  ANALYST:['overview','data','scenario','capacity','methodology','ai','studies','history'],
+  MANAGER:['overview','studies','history','scenario','capacity','shifts','ai','data','methodology'],
+  COORDINATOR:['overview','scenario','capacity','shifts','studies','history'],
+  ANALYST:['overview','data','scenario','capacity','shifts','methodology','ai','studies','history'],
   ADMIN:['overview','data','history','studies','scenario','methodology'],
-  DEMO:['overview','scenario','capacity','ai','studies','history','data','methodology'],
-  VIEWER:['overview','scenario','capacity','ai','methodology']
+  DEMO:['overview','scenario','capacity','shifts','ai','studies','history','data','methodology'],
+  VIEWER:['overview','scenario','capacity','shifts','ai','methodology']
 };
 const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' ₫';
 function Pill({children,kind='neutral'}:{children:ReactNode,kind?:'neutral'|'good'|'bad'|'info'}){return <span className={'pill '+kind}>{children}</span>}
@@ -78,6 +78,7 @@ export default function App(){
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'});},[tab]);
   const token=session.token;
   const isVisitor=session.user.role==='VIEWER';
+  const planningDrafts=useRef<Partial<Record<'daily'|'shift',PlanningDraft>>>({});
   const allowedTabs=roleMenus[session.user.role];
   const canApprove=['MANAGER','DEMO'].includes(session.user.role);
   const isPreview=selected?.id==='public-preview';
@@ -89,7 +90,7 @@ export default function App(){
   const resultStale=!!selected&&resultKey!==null&&(resultKey!==inputKey||!forecastReady);
   const canAnalyze=!!targetDay&&!!title.trim()&&forecastReady&&Number.isInteger(effectiveBaseline)&&effectiveBaseline>=0&&effectiveBaseline<=100000&&resourceValid;
   const canSave=!!selected&&isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&!resultStale&&canAnalyze;
-  function resetPrivateState(){setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
+  function resetPrivateState(){planningDrafts.current={};setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
   // Direct account switch: one click always displays the login screen.
   function revokeActiveSession(){
     // Revoke on the server, but never trap the user in a broken session if offline.
@@ -246,7 +247,8 @@ export default function App(){
   const nav:[Tab,string,ReactNode][]=[
     ['overview','Dashboard',<BarChart3 size={18}/>],
     ['scenario','Demand Forecasting',<GitBranch size={18}/>],
-    ['capacity','Resource Planning',<SlidersHorizontal size={18}/>],
+    ['capacity','Daily Planning',<SlidersHorizontal size={18}/>],
+    ['shifts','Shift Allocation',<CalendarClock size={18}/>],
     ['ai','AI Advisor',<BrainCircuit size={18}/>],
     ...(!isVisitor?[
       ['studies','Decision Review',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode],
@@ -255,7 +257,7 @@ export default function App(){
     ['data','Visit History',<Database size={18}/>],
     ['methodology','Methods & Models',<FileText size={18}/>]
   ];
-  const navGroups:{label:string;tabs:Tab[]}[]=[{label:'OVERVIEW',tabs:['overview']},{label:'PLANNING',tabs:['scenario','capacity','ai']},{label:'DECISIONS',tabs:['studies','history']},{label:'DATA & METHODS',tabs:['data','methodology']}];
+  const navGroups:{label:string;tabs:Tab[]}[]=[{label:'OVERVIEW',tabs:['overview']},{label:'PLANNING',tabs:['scenario','capacity','shifts','ai']},{label:'DECISIONS',tabs:['studies','history']},{label:'DATA & METHODS',tabs:['data','methodology']}];
   return <div className="app-shell v05">
     {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Close menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
@@ -277,7 +279,7 @@ export default function App(){
         <div className="top-actions"><span className="dss-tag blue">Synthetic data</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Sign in':'Switch account'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Close menu':'Open menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
       </header>
       <main className="main" key={tab}><div className="page-head"><div>
-        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Demand Forecasting':tab==='capacity'?'Resource Planning':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
+        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Demand Forecasting':tab==='capacity'?'Daily Planning':tab==='shifts'?'Shift Allocation':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
         </div><Pill kind="info">{isVisitor?'PREVIEW':session.user.role}</Pill></div>
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
   {session.user.role!=='ADMIN'&&tab==='overview'&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
@@ -286,7 +288,9 @@ export default function App(){
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
-  {tab==='capacity'&&<PriorityPlanning forecast={forecastReady&&demandSource==='history'?forecast?.predictedVisits:undefined} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
+  {tab==='capacity'&&<PriorityPlanning mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} forecast={forecastReady&&demandSource==='history'?forecast?.predictedVisits:undefined} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='shifts'&&<PriorityPlanning mode="shift" draft={planningDrafts.current.shift} onDraft={d=>{planningDrafts.current.shift=d;}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
   {tab==='ai'&&<AiWorkspace
     scenarios={scenarios} selected={!isVisitor&&isPreview?null:selected} messages={aiMessages} status={aiStatus}
