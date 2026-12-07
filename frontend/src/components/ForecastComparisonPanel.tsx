@@ -33,9 +33,9 @@ export default function ForecastComparisonPanel(){
       <p className="muted">{tr("Rolling Backtesting · MAE / RMSE / MAPE / Bias")}</p></div><BarChart3 size={21} className="muted"/></div>
     <form className="forecast-compare-form" onSubmit={evaluate}>
       <label className="field">{tr("Forecast date")}<input required type="date" value={date} onChange={e=>{setDate(e.target.value);setResult(null)}}/></label>
-      <button className="primary" type="submit" disabled={loading}>{loading?'Comparing…':tr("Compare models")} <CalendarDays size={15}/></button>
+      <button className="primary" type="submit" disabled={loading}>{loading?tr("Comparing…"):tr("Compare models")} <CalendarDays size={15}/></button>
     </form>
-    {error&&<p className="lab-error" role="alert">{error}</p>}
+    {error&&<p className="lab-error" role="alert">{tr(error)}</p>}
     {result&&<>
       <div className="forecast-compare-highlight"><div><span>{tr("Model selected by MAE")}</span><strong>{tr(labels[result.preferredModel])}</strong></div>
         <div><span>{tr("Forecast demand")}</span><strong>{fmt(result.prediction.predictedVisits)} {tr("visits")}</strong></div>
