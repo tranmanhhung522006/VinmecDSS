@@ -5,7 +5,7 @@ import ForecastComparisonPanel from './components/ForecastComparisonPanel';
 import HistoricalVisitsPanel from './components/HistoricalVisitsPanel';
 import StudiesInbox from './components/StudiesInbox';
 import ModelCatalog from './components/ModelCatalog';
-import WorkflowGuide from './components/WorkflowGuide';
+import {DEMO_SPECIALTIES,demoDaily} from './lib/planningExamples';
 import OperationsDashboard from './components/OperationsDashboard';
 import AiWorkspace from './components/AiWorkspace';
 import type {AiMessage,AiAnswer} from './lib/ai.types';
@@ -35,14 +35,14 @@ function ForecastEvidence({forecast}:{forecast:Forecast}){
     
   </details>;
 }
-type Tab='overview'|'scenario'|'capacity'|'shifts'|'studies'|'ai'|'history'|'methodology'|'data';
+type Tab='overview'|'legacy'|'scenario'|'capacity'|'shifts'|'studies'|'ai'|'history'|'methodology'|'data';
 const roleMenus:Record<Role,Tab[]>={
-  MANAGER:['overview','studies','history','scenario','capacity','shifts','ai','data','methodology'],
-  COORDINATOR:['overview','scenario','capacity','shifts','studies','history'],
-  ANALYST:['overview','data','scenario','capacity','shifts','methodology','ai','studies','history'],
-  ADMIN:['overview','data','history','studies','scenario','methodology'],
-  DEMO:['overview','scenario','capacity','shifts','ai','studies','history','data','methodology'],
-  VIEWER:['overview','scenario','capacity','shifts','ai','methodology']
+  MANAGER:['overview','studies','history','scenario','legacy','capacity','shifts','ai','data','methodology'],
+  COORDINATOR:['overview','scenario','legacy','capacity','shifts','studies','history'],
+  ANALYST:['overview','data','scenario','legacy','capacity','shifts','methodology','ai','studies','history'],
+  ADMIN:['overview','data','history','studies','scenario','legacy','methodology'],
+  DEMO:['overview','scenario','legacy','capacity','shifts','ai','studies','history','data','methodology'],
+  VIEWER:['overview','scenario','legacy','capacity','shifts','ai','methodology']
 };
 const money=(n:number)=>new Intl.NumberFormat('en-US').format(n)+' ₫';
 function Pill({children,kind='neutral'}:{children:ReactNode,kind?:'neutral'|'good'|'bad'|'info'}){return <span className={'pill '+kind}>{children}</span>}
@@ -63,6 +63,8 @@ export default function App(){
   const [forecastQuality,setForecastQuality]=useState<ForecastQuality|null>(null);
   const [aiStatus,setAiStatus]=useState<{configured:boolean;remaining:number;dailyLimit:number}|null>(null);
   const [aiMessages,setAiMessages]=useState<AiMessage[]>([]);
+  const [forecastSpecialty,setForecastSpecialty]=useState<string>('General Surgery');
+  const [specialtyDemand,setSpecialtyDemand]=useState<number|null>(null);
   const [historySearch,setHistorySearch]=useState(''),[historyStatus,setHistoryStatus]=useState('ALL');
   const filteredScenarios=scenarios.filter(s=>(historyStatus==='ALL'||(s.decision?.action||'PENDING')===historyStatus)
     && (s.title+' '+s.targetDay+' '+(s.author?.name||'')).toLocaleLowerCase().includes(historySearch.trim().toLocaleLowerCase()));
@@ -90,7 +92,7 @@ export default function App(){
   const resultStale=!!selected&&resultKey!==null&&(resultKey!==inputKey||!forecastReady);
   const canAnalyze=!!targetDay&&!!title.trim()&&forecastReady&&Number.isInteger(effectiveBaseline)&&effectiveBaseline>=0&&effectiveBaseline<=100000&&resourceValid;
   const canSave=!!selected&&isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&!resultStale&&canAnalyze;
-  function resetPrivateState(){planningDrafts.current={};setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
+  function resetPrivateState(){planningDrafts.current={};setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setSpecialtyDemand(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
   // Direct account switch: one click always displays the login screen.
   function revokeActiveSession(){
     // Revoke on the server, but never trap the user in a broken session if offline.
@@ -133,7 +135,7 @@ export default function App(){
   // Automatic forecast uses the existing read-only API, never creates ForecastRun rows.
   // Ignore late responses when the date, source, history or active session changes.
   useEffect(()=>{
-    if(tab!=='scenario'||demandSource!=='history'||!targetDay){setForecastLoading(false);return;}
+    if((tab!=='scenario'&&tab!=='legacy')||demandSource!=='history'||!targetDay){setForecastLoading(false);return;}
     let active=true;
     const expected=revision.current;
     setForecast(null);setForecastError('');setForecastLoading(true);
@@ -179,7 +181,7 @@ export default function App(){
       await refresh(token,expected);
     });
   }
-  async function selectScenario(s:Scenario){await doAction(async expected=>{const result=await request<Scenario>('/scenarios/'+s.id,'GET',undefined,token);if(expected!==revision.current)return;setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));setTab('scenario')});}
+  async function selectScenario(s:Scenario){await doAction(async expected=>{const result=await request<Scenario>('/scenarios/'+s.id,'GET',undefined,token);if(expected!==revision.current)return;setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));setTab('legacy')});}
   async function selectScenarioForAi(id:string){
     const found=scenarios.find(s=>s.id===id);
     if(!found)return;
@@ -240,7 +242,7 @@ export default function App(){
     if(isVisitor)return;
     const rows:unknown[][]=[['Scenario ID','Title','Target day','Demand','Recommended doctors','Decision','Created by','Created at']];
     filteredScenarios.forEach(s=>rows.push([s.id,s.title,s.targetDay.slice(0,10),s.demand,s.recommendation.recommended?.doctors??'',s.decision?.action||'PENDING',s.author?.name||'',s.createdAt]));
-    downloadCsv('vinmec-dss-scenario-history.csv',rows);
+    downloadCsv('vietduc-dss-scenario-history.csv',rows);
   }
   function downloadReport(){if(!selected)return;doAction(async expected=>{const r=isPreview?selected:await request<object>('/reports/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`dss-report-${selected.id.slice(0,8)}.json`;a.click();URL.revokeObjectURL(url);setReportOpen(true)});}
   if(showLogin)return <StaffLogin onLogin={login} onBack={publicPreview}/>;
@@ -249,7 +251,6 @@ export default function App(){
     ['scenario','Demand Forecasting',<GitBranch size={18}/>],
     ['capacity','Daily Planning',<SlidersHorizontal size={18}/>],
     ['shifts','Shift Allocation',<CalendarClock size={18}/>],
-    ['ai','AI Advisor',<BrainCircuit size={18}/>],
     ...(!isVisitor?[
       ['studies','Decision Review',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode],
       ['history','Decision History',<ClipboardCheck size={18}/>] as [Tab,string,ReactNode]
@@ -257,7 +258,7 @@ export default function App(){
     ['data','Visit History',<Database size={18}/>],
     ['methodology','Methods & Models',<FileText size={18}/>]
   ];
-  const navGroups:{label:string;tabs:Tab[]}[]=[{label:'OVERVIEW',tabs:['overview']},{label:'PLANNING',tabs:['scenario','capacity','shifts','ai']},{label:'DECISIONS',tabs:['studies','history']},{label:'DATA & METHODS',tabs:['data','methodology']}];
+  const navGroups:{label:string;tabs:Tab[]}[]=[{label:'OVERVIEW',tabs:['overview']},{label:'PLANNING',tabs:['scenario','capacity','shifts']},{label:'DECISIONS',tabs:['studies','history']},{label:'DATA & METHODS',tabs:['data','methodology']}];
   return <div className="app-shell v05">
     {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Close menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
@@ -279,27 +280,38 @@ export default function App(){
         <div className="top-actions"><span className="dss-tag blue">Synthetic data</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Sign in':'Switch account'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Close menu':'Open menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
       </header>
       <main className="main" key={tab}><div className="page-head"><div>
-        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Demand Forecasting':tab==='capacity'?'Daily Planning':tab==='shifts'?'Shift Allocation':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
+        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Demand Forecasting':tab==='legacy'?'Advanced Model Lab':tab==='capacity'?'Daily Planning':tab==='shifts'?'Shift Allocation':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
         </div><Pill kind="info">{isVisitor?'PREVIEW':session.user.role}</Pill></div>
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
-  {session.user.role!=='ADMIN'&&tab==='overview'&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
-  {tab==='overview'&&<OperationsDashboard summary={summary} quality={forecastQuality} scenarios={scenarios} isVisitor={isVisitor}
-    onScenario={()=>navigate('scenario')} onPlanning={()=>navigate(allowedTabs.includes('capacity')?'capacity':'studies')} onHistory={()=>navigate('history')}
+
+  {tab==='overview'&&<OperationsDashboard summary={summary} isVisitor={isVisitor}
+    onScenario={()=>{changeDemandSource('history');navigate('scenario')}} onPlanning={()=>navigate(allowedTabs.includes('capacity')?'capacity':'studies')} onHistory={()=>navigate('studies')}
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
-    onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
+    />}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
-  {tab==='capacity'&&<PriorityPlanning mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} forecast={forecastReady&&demandSource==='history'?forecast?.predictedVisits:undefined} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='capacity'&&<PriorityPlanning mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
   {tab==='shifts'&&<PriorityPlanning mode="shift" draft={planningDrafts.current.shift} onDraft={d=>{planningDrafts.current.shift=d;}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
 
-  {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
+  {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role} view="pending"/>}
   {tab==='ai'&&<AiWorkspace
     scenarios={scenarios} selected={!isVisitor&&isPreview?null:selected} messages={aiMessages} status={aiStatus}
     visitor={isVisitor} busy={busy} question={question} onQuestion={setQuestion}
     onChoose={id=>void selectScenarioForAi(id)}
     onAnalyze={()=>void converseWithAi()}
     onClear={()=>setAiMessages([])}
-    onScenario={()=>navigate('scenario')} onLogin={switchAccount}/>}
-  {tab==='scenario'&&<div className="two-col forecast-workspace"><div className="left-stack"><form className="card panel" onSubmit={runScenario}>
+    onScenario={()=>navigate('legacy')} onLogin={switchAccount}/>}
+  {tab==='scenario'&&<div className="vd-forecast-simple">
+    <section className="card panel"><h2>Forecast expected outpatient visits</h2><p className="muted">Use historical synthetic data to estimate total daily visits. The forecast is aggregate, not a specialty forecast.</p>
+    <label className="field">Forecast date<input type="date" value={targetDay} required onChange={e=>{setTargetDay(e.target.value);setSpecialtyDemand(null);setForecast(null);setForecastError('');}}/></label>
+    <button className="secondary" type="button" disabled={!targetDay||forecastLoading} onClick={()=>{changeDemandSource('history');setHistoryVersion(v=>v+1)}}>{forecastLoading?'Forecasting…':'Run forecast'}</button>
+    {demandSource==='history'&&forecastReady&&forecast?<div className="vd-forecast-number"><span>Expected aggregate visits</span><strong>{forecast.predictedVisits}</strong><small>{forecast.model==='WEEKDAY_MEAN_4'?'Weekday Mean (4)':'Moving Average (7)'} · {forecast.trainingDays} observations</small><ForecastEvidence forecast={forecast}/></div>:forecastError?<p role="alert" className="lab-error">{forecastError}</p>:<p className="muted">{forecastLoading?'Calculating forecast…':'Run the forecast or continue with an editable sample.'}</p>}
+    </section>
+    {allowedTabs.includes('capacity')&&<section className="card panel"><h2>Use demand in Daily Planning</h2><p className="muted">Choose the specialty and confirm its expected visits. The aggregate forecast is a reference only; do not treat it as specialty-level data.</p><label className="field">Specialty<select value={forecastSpecialty} onChange={e=>{setForecastSpecialty(e.target.value);setSpecialtyDemand(null)}}>{DEMO_SPECIALTIES.map(s=><option key={s.name} value={s.name}>{s.label}</option>)}</select></label>
+    <label className="field">Expected specialty visits (editable sample)<input type="number" min={0} max={100000} step={1} value={specialtyDemand??(demoDaily(forecastSpecialty).windows[0].routine+demoDaily(forecastSpecialty).windows[0].urgent)} onChange={e=>setSpecialtyDemand(e.target.value===''?NaN:Number(e.target.value))}/></label>
+    <button className="primary" type="button" disabled={!targetDay||specialtyDemand!==null&&(!Number.isInteger(specialtyDemand)||specialtyDemand<0||specialtyDemand>100000)} onClick={()=>{const b=demoDaily(forecastSpecialty),w=b.windows[0],total=specialtyDemand??w.routine+w.urgent;const urgent=Math.min(w.urgent,total);planningDrafts.current.daily={input:{...b,windows:[{...w,routine:total-urgent,urgent}]},date:targetDay,source:'manual',evidence:null,loadedDate:'',transferNote:'Editable specialty demand transferred. Confirm the urgent outpatient count and available resources before calculating.'};navigate('capacity')}}>Continue to Daily Planning <ArrowRight size={16}/></button></section>}
+    <section className="card panel"><h2>Additional models</h2><p className="muted">The original aggregate what-if model and weighted scoring remain available for comparison, separate from the priority planning workflow.</p><button className="secondary" type="button" onClick={()=>navigate('legacy')}>Open advanced model lab</button></section>
+  </div>}
+  {tab==='legacy'&&<div className="two-col forecast-workspace"><div className="left-stack"><form className="card panel" onSubmit={runScenario}>
     <div className="panel-head"><div><h2>Resource Planning</h2><p className="muted">Weekday Mean (4) · Moving Average (7) · What-if Analysis</p></div><CalendarClock size={19} className="muted"/></div>
     <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
       <div className="field-grid">
@@ -341,9 +353,9 @@ export default function App(){
       </div>}
   </div></details>}
 </>:<article className="card panel empty-state"><Activity size={40}/><h2>No analysis yet</h2><p>Set demand and run analysis.</p></article>}</div><div className="forecast-history"><HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setForecastError('');setHistoryVersion(v=>v+1);await refresh(token,expected);const updated=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(updated);}}/></div></div>}
-  {tab==='history'&&<div className="card panel"><div className="panel-head history-heading"><div><h2>Saved Scenarios</h2><p className="muted">Select a scenario to review results.</p></div><button className="secondary" type="button" onClick={exportHistoryCsv} disabled={!filteredScenarios.length}><Download size={15}/> Export CSV</button></div>
+  {tab==='history'&&!isVisitor&&<><StudiesInbox token={token} role={session.user.role} view="history"/><details className="card panel method"><summary>Archive: original aggregate scenarios</summary><div className="card panel"><div className="panel-head history-heading"><div><h2>Saved Scenarios</h2><p className="muted">Select a scenario to review results.</p></div><button className="secondary" type="button" onClick={exportHistoryCsv} disabled={!filteredScenarios.length}><Download size={15}/> Export CSV</button></div>
   <div className="history-toolbar"><label className="history-search"><Search size={16}/><input aria-label="Search scenarios" value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Search name, date or author…" /></label><label className="history-filter"><Filter size={16}/><select aria-label="Filter decision status" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="ALL">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label><span className="history-count">{filteredScenarios.length} / {scenarios.length} scenarios</span></div>
-  {filteredScenarios.length?<div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Planning date</th><th>Demand</th><th>Author</th><th>Decision</th></tr></thead><tbody>{filteredScenarios.map(s=><tr className="click-row" onClick={()=>selectScenario(s)} key={s.id}><td><strong>{s.title}</strong><span className="subcell">{s.id.slice(0,8)}</span></td><td>{s.targetDay.slice(0,10)}</td><td>{s.demand}</td><td>{s.author?.name||'—'}</td><td><Pill kind={s.decision?.action==='APPROVED'?'good':s.decision?.action==='REJECTED'?'bad':'neutral'}>{s.decision?.action||'PENDING'}</Pill></td></tr>)}</tbody></table></div>:<div className="empty">{scenarios.length?'No matching scenarios.':'No saved scenarios.'}</div>}</div>}
-  {tab==='methodology'&&<><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Scope and methodology</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Viet Duc infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Legacy scenario ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Viet Duc pilot.</p></div></div></article></div></details></>}
+  {filteredScenarios.length?<div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Planning date</th><th>Demand</th><th>Author</th><th>Decision</th></tr></thead><tbody>{filteredScenarios.map(s=><tr className="click-row" onClick={()=>selectScenario(s)} key={s.id}><td><strong>{s.title}</strong><span className="subcell">{s.id.slice(0,8)}</span></td><td>{s.targetDay.slice(0,10)}</td><td>{s.demand}</td><td>{s.author?.name||'—'}</td><td><Pill kind={s.decision?.action==='APPROVED'?'good':s.decision?.action==='REJECTED'?'bad':'neutral'}>{s.decision?.action||'PENDING'}</Pill></td></tr>)}</tbody></table></div>:<div className="empty">{scenarios.length?'No matching scenarios.':'No saved scenarios.'}</div>}</div></details></>}
+  {tab==='methodology'&&<><section className="card panel"><h2>Model library</h2><p className="muted">Compare forecasting models, inspect assumptions and access the original weighted-scoring scenario model. Priority planning uses the time-based allocation model.</p><div className="button-row"><button type="button" className="secondary" onClick={()=>navigate('legacy')}>Advanced model lab</button>{allowedTabs.includes('ai')&&<button type="button" className="secondary" onClick={()=>navigate('ai')}>Legacy scenario AI advisor</button>}</div></section><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Scope and methodology</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Viet Duc infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Legacy scenario ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Viet Duc pilot.</p></div></div></article></div></details></>}
   </main><footer>INS3070 · Independent academic prototype · Not an official Viet Duc system</footer></div></div>
 }
