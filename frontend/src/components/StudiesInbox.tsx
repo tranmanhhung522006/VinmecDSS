@@ -53,11 +53,11 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
             <div className="study-summary"><span>Recommended allocation: <strong>{output?.doctors??output?.totalDoctorSlots??'—'} {study.kind==='SHIFT'?'doctor-slots':'doctors'}</strong></span>
               <span>Planned shortfall: <strong>{fmt(output?.planningShortfall??output?.plannedShortfall??0)} visits</strong></span>
               {study.kind==='PRIORITY'&&<span>Priority visits unmet: <strong>{fmt(output?.urgentShortfall??0)}</strong></span>}<span>Added cost: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
-            {study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
+            {study.kind==='PRIORITY'&&!study.review&&output?.urgentShortfall!==0&&<p className="vd-warning">Approval blocked: unresolved urgent outpatient shortage. Reject or revise the plan.</p>}{study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
               ['MANAGER','DEMO'].includes(role)?<div className="study-review-form">
                 {active===study.id?<><label className="field">Decision rationale<textarea rows={2} maxLength={500} minLength={10} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
                   <div className="button-row"><button type="button" className="secondary danger" disabled={busy} onClick={()=>void review(study,'REJECTED')}>Reject</button>
-                    <button type="button" className="primary" disabled={busy} onClick={()=>void review(study,'APPROVED')}>Approve</button>
+                    <button type="button" className="primary" disabled={busy||(study.kind==='PRIORITY'&&output?.urgentShortfall!==0)} onClick={()=>void review(study,'APPROVED')}>Approve</button>
                     <button type="button" className="secondary" onClick={()=>setActive(null)}>Cancel</button></div></>:
                   <button type="button" className="secondary" onClick={()=>setActive(study.id)}>Review & decide</button>}
               </div>:<p className="lab-caption">Awaiting manager review.</p>}

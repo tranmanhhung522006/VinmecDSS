@@ -38,7 +38,7 @@ export class StudyController {
     if(user.role==='ADMIN')throw new ForbiddenException('System administrators cannot submit resource analyses');
     if(!body.name.trim())throw new BadRequestException('Analysis name is required');
     let output:unknown;
-    let modelId:string;
+    let modelId:string;let modelVersion='1.0.0';
     let snapshot:CapacityLabDto|ShiftAllocationDto|PriorityInput;
     if(body.kind==='CAPACITY'){
       const input=validated(CapacityLabDto,body.input);
@@ -64,11 +64,11 @@ export class StudyController {
       modelId='optimization.shift-slot-enumeration';
       snapshot=input;
     }else if(body.kind==='PRIORITY'){
-      try{const result=optimizePriority(body.input);snapshot=result.inputs;output={...result,persisted:true};modelId=result.modelId;}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid priority assumptions');}
+      try{const result=optimizePriority(body.input);snapshot=result.inputs;output={...result,persisted:true};modelId=result.modelId;modelVersion=result.modelVersion;}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid priority assumptions');}
     }else throw new BadRequestException('Unknown study type');
     const record=await this.db.decisionStudy.create({
       data:{
-        kind:body.kind,name:body.name.trim(),authorId:user.id,modelId,modelVersion:'1.0.0',
+        kind:body.kind,name:body.name.trim(),authorId:user.id,modelId,modelVersion,
         inputSnapshot:JSON.parse(JSON.stringify(snapshot)),
         outputSnapshot:JSON.parse(JSON.stringify(output))
       },
@@ -95,9 +95,13 @@ export class StudyController {
   @Post(':id/review') async review(@Param('id') id:string,@Body() body:ReviewStudyDto,@Req() req:any){
     managerOnly(req);
     if(body.rationale.trim().length<10)throw new BadRequestException('At least 10 characters of rationale are required');
-    const study=await this.db.decisionStudy.findUnique({where:{id},select:{id:true,review:{select:{id:true}}}});
+    const study=await this.db.decisionStudy.findUnique({where:{id},select:{id:true,kind:true,outputSnapshot:true,review:{select:{id:true}}}});
     if(!study)throw new NotFoundException('Decision analysis not found');
     if(study.review)throw new ConflictException('Decision analysis is already finalized');
+    if(study.kind==='PRIORITY'&&body.action==='APPROVED'){
+      const snapshot=study.outputSnapshot as {recommended?:{urgentShortfall?:number}};
+      if(snapshot.recommended?.urgentShortfall!==0)throw new BadRequestException('Unresolved priority shortage: reject or revise the plan before approval.');
+    }
     try{
       return await this.db.studyReview.create({
         data:{studyId:id,actorId:userFrom(req).id,action:body.action,rationale:body.rationale.trim()},

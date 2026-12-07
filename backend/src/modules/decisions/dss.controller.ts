@@ -1,5 +1,6 @@
 import {Controller,Post,Get,Body,Param,Req,UseGuards,UnauthorizedException,ForbiddenException,NotFoundException,BadRequestException,ConflictException,ServiceUnavailableException} from '@nestjs/common';
 import OpenAI from 'openai';
+import {optimizePriority} from '../../priority.engine';
 import {Database} from '../../infrastructure/database';
 import {JwtGuard} from '../../security/jwt.guard';
 import {ForecastDto,ScenarioDto,DecisionDto,InsightDto,AiConverseDto} from '../../contracts/dto';
@@ -53,7 +54,7 @@ export class DssController {
     const current=daily.at(-1)?.visits||0;
     return {department:{id:d.id,name:d.name,activeDoctors:d.activeDoctors,availableDoctors:d.availableDoctors,rooms:d.rooms,visitsPerDoctor:d.visitsPerDoctor,extraDoctorCost:d.extraDoctorCost},
       latestRecordedVisits:current,capacity:d.activeDoctors*d.visitsPerDoctor,utilizationPercent:Math.round(current/(d.activeDoctors*d.visitsPerDoctor)*1000)/10,daily,
-      disclaimer:'Synthetic aggregates generated solely for academic demonstration; not Vinmec operational data.'};
+      disclaimer:'Synthetic aggregates generated solely for academic demonstration; not Viet Duc operational data.'};
   }
   @Post('forecasts/run') async forecast(@Body() body:ForecastDto){
     const d=await this.department();const targetDay=parseDate(body.targetDay);
@@ -87,6 +88,26 @@ export class DssController {
     catch(e:any){if(e?.code==='P2002')throw new ConflictException('Decision already finalized');throw e;}
   }
   @Get('decisions') async decisions(){return this.db.decision.findMany({orderBy:{createdAt:'desc'},include:{actor:{select:{name:true}},scenario:{select:{title:true,demand:true,targetDay:true}}}});}
+  @Post('ai/priority-explain') async priorityExplain(@Body() input:unknown,@Req() req:any){
+    if(userFrom(req).role==='ADMIN')throw new ForbiddenException('Administrator cannot request planning advice');
+    let result:ReturnType<typeof optimizePriority>;
+    try{result=optimizePriority(input);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid planning input');}
+    const r=result.recommended;
+    const facts={specialty:result.inputs.specialty,mode:result.inputs.mode,doctors:r.doctors,urgentUnmet:r.urgentShortfall,routineUnmet:r.routineShortfall,cost:r.addedCostVnd,capacity:r.capacity,workload:r.workload,reserve:result.inputs.reserveDoctors,stress:result.stress,warnings:result.warnings};
+    const fallback=[`ASSESSMENT: ${r.doctors} qualified doctors cover ${r.workload-r.routineShortfall-r.urgentShortfall*result.inputs.urgentMultiplier} workload units in this simulation.`,`TRADE-OFF: ${r.urgentShortfall} urgent and ${r.routineShortfall} routine visits remain unmet; additional staffing cost is ${r.addedCostVnd.toLocaleString('en-GB')} VND.`, 'RISK: '+(r.urgentShortfall?'Unresolved priority shortage requires escalation. ':'')+'Stress scenarios are hypothetical, not probabilities or clinical validation.', 'NEXT STEP: Compare the fixed and reoptimized stress results and verify assumptions before manager review.'].join('\n\n');
+    let text=fallback,source='RULE_BASED_FALLBACK';
+    const key='priority:'+userFrom(req).id+':'+JSON.stringify(facts);
+    const cached=this.aiCache.get(key);if(cached&&cached.until>Date.now())return cached.result;
+    if(process.env.OPENAI_API_KEY?.trim()&&this.reserveModelCall('priority:'+userFrom(req).id)){
+      try{
+        const format={type:'json_schema',name:'priority_advisory',strict:true,schema:{type:'object',additionalProperties:false,properties:{assessment:{type:'string'},tradeoff:{type:'string'},risk:{type:'string'},nextStep:{type:'string'}},required:['assessment','tradeoff','risk','nextStep']}};
+        const raw=await this.modelResponse(process.env.OPENAI_MODEL||'gpt-4.1-mini',advisoryInstructions+' The input describes aggregate outpatient priority planning. Never suggest triage, treatment, or override of reserve constraints.',facts,format);
+        const parsed=parseAdvisory(raw);if(parsed){text=parsed;source='OPENAI';}
+      }catch{/* deterministic fallback; no mutation or clinical action */}
+    }
+    const response={text,source,evidence:facts,synthetic:true,persisted:false};
+    if(this.aiCache.size>300)this.aiCache.clear();this.aiCache.set(key,{until:Date.now()+15*60*1000,result:response});return response;
+  }
   @Get('ai/status') async aiStatus(){
     const limit=this.dailyAiLimit();
     const used=await this.db.insight.count({where:{source:'OPENAI',createdAt:{gte:this.dayStart()}}});
