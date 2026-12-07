@@ -1,43 +1,13 @@
-import {Activity, ArrowRight, BarChart3, CheckCircle2, RefreshCw, ShieldCheck, Stethoscope, TriangleAlert, Users} from 'lucide-react';
-import {BarChart,Bar,CartesianGrid,ReferenceLine,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
-import {DemandPulse,ForecastQualityCard,type ForecastQuality} from './OperationsAnalytics';
-
+import {Activity,ArrowRight,RefreshCw,Stethoscope,BarChart3} from 'lucide-react';
+import {BarChart,Bar,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis} from 'recharts';
 type Summary={department:{name:string;activeDoctors:number;availableDoctors:number;rooms:number;visitsPerDoctor:number;extraDoctorCost:number};latestRecordedVisits:number;capacity:number;utilizationPercent:number;daily:{day:string;visits:number}[];disclaimer:string};
-type Scenario={id:string;title:string;targetDay:string;demand:number;decision?:{action:'APPROVED'|'REJECTED'}|null;recommendation:{recommended:{doctors:number}|null}};
 const fmt=(n:number)=>new Intl.NumberFormat('en-GB').format(n);
-export default function OperationsDashboard({summary,quality,scenarios,isVisitor,onScenario,onPlanning,onHistory,onRefresh,onSelect}:{
-  summary:Summary|null;quality:ForecastQuality|null;scenarios:Scenario[];isVisitor:boolean;
-  onScenario:()=>void;onPlanning:()=>void;onHistory:()=>void;onRefresh:()=>void;onSelect:(s:Scenario)=>void;
-}){
-  const peak=summary?.daily.reduce<{day:string;visits:number}|null>((acc,v)=>!acc||v.visits>acc.visits?v:acc,null)??null;
-  const pending=scenarios.filter(s=>!s.decision).length;
-  const metrics=[
-    {label:'Recorded visits',value:summary?fmt(summary.latestRecordedVisits):'—',hint:'Latest synthetic observation',icon:<Activity size={18}/>},
-    {label:'Current capacity',value:summary?fmt(summary.capacity):'—',hint:(summary?.department.activeDoctors??'—')+' doctors × '+(summary?.department.visitsPerDoctor??'—')+' visits',icon:<Users size={18}/>},
-    {label:'Utilization',value:summary?summary.utilizationPercent+'%':'—',hint:'Visits / capacity',icon:<BarChart3 size={18}/>},
-    {label:'Pending scenarios',value:isVisitor?'—':fmt(pending),hint:isVisitor?'Sign in to view history':'Awaiting review',icon:<ShieldCheck size={18}/>}
-  ];
-  return <>
-    <section className="vd-dashboard-hero"><div><span className="vd-kicker">VIET DUC HOSPITAL · ACADEMIC PROTOTYPE</span><h2>Outpatient planning workspace</h2><p>Forecast demand, compare qualified staffing options and review priority coverage.</p><div className="vd-hero-actions"><button className="primary" onClick={onPlanning}>Start resource planning <ArrowRight size={17}/></button><button className="secondary" onClick={onScenario}>Forecast analysis</button></div></div><div className="vd-hero-mark"><Stethoscope size={48}/></div></section>
-    <div className="ops-context"><div className="ops-context-icon"><Stethoscope size={22}/></div><div><strong>Outpatient capacity</strong><span>{summary?.department.name??'Loading data'} · Latest date: {summary?.daily.at(-1)?.day??'—'}</span></div><button type="button" className="secondary" onClick={onRefresh}><RefreshCw size={15}/> Refresh</button></div>
-    <section className="stats">{metrics.map(x=><div className="ops-metric card" key={x.label}><div className="ops-metric-label"><span>{x.label}</span>{x.icon}</div><strong>{x.value}</strong><small>{x.hint}</small></div>)}</section>
-    <div className="ops-layout"><section className="card panel main-chart">
-      <div className="panel-head"><div><div className="micro">DAILY VISIT DEMAND</div><h2>Synthetic Visits & Capacity</h2><p className="model-note">Descriptive Analytics · 14 days · Dashed line: capacity</p></div><span className="dss-tag blue">Visits / day</span></div>
-      <div className="chart-area">{summary?.daily.length?<ResponsiveContainer width="100%" height="100%"><BarChart data={summary.daily} margin={{top:12,right:12,bottom:4,left:-12}}><CartesianGrid vertical={false} stroke="#e6ecef"/><XAxis dataKey="day" tickFormatter={(x:string)=>x.slice(5)} tick={{fontSize:11,fill:'#738a98'}} axisLine={false} tickLine={false}/><YAxis tick={{fontSize:11,fill:'#738a98'}} axisLine={false} tickLine={false}/><Tooltip formatter={value=>[fmt(Number(value))+' visits','Visits']}/><ReferenceLine y={summary.capacity} stroke="#bd8338" strokeDasharray="5 5"/><Bar animationDuration={550} isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches} dataKey="visits" fill="#367a4c" radius={[4,4,0,0]} maxBarSize={40}/></BarChart></ResponsiveContainer>:<p className="empty">No visit data.</p>}</div>
-    </section><section className="card panel ops-priority"><div className="micro">RESOURCE OVERVIEW</div><h2>Resources & Risks</h2>
-      <div className="resource-summary"><strong>{summary?fmt(summary.department.activeDoctors)+' / '+fmt(summary.department.availableDoctors):'—'}</strong><span>Current / available doctors</span></div>
-      <div className="resource-summary"><strong>{summary?.department.rooms??'—'}</strong><span>Available rooms</span></div>
-      <div className="resource-summary"><strong>{peak?fmt(peak.visits):'—'}</strong><span>Recent peak visits · {peak?.day??'—'}</span></div>
-      <div className="ops-risk"><TriangleAlert size={17}/><span>Synthetic data</span></div>
-      <button className="primary full" type="button" onClick={onPlanning}>Plan resources <ArrowRight size={16}/></button>
-    </section></div>
-    <DemandPulse daily={summary?.daily??[]} capacity={summary?.capacity??0}/>
-    <div className="ops-layout ops-bottom"><ForecastQualityCard quality={quality}/><section className="card panel ops-priority"><div className="micro">DECISION WORKFLOW</div><h2>Data → Forecast → Simulate → Review</h2>
-      {['Review visits and resources','Forecast for the target date','Compare staffing, capacity and cost','Manager review and approval'].map((item,i)=><div className="ops-check" key={item}><CheckCircle2 size={16}/><span>{i+1}. {item}</span></div>)}
-      <button type="button" className="secondary full" onClick={onPlanning}>Open planning <ArrowRight size={15}/></button>
-    </section></div>
-    {!isVisitor&&<section className="card panel recent"><div className="panel-head"><div><h2>Recent Scenarios</h2></div><button className="secondary" onClick={onHistory}>View all <ArrowRight size={15}/></button></div>
-      {scenarios.length?<div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Demand</th><th>Recommended doctors</th><th>Status</th></tr></thead><tbody>{scenarios.slice(0,5).map(s=><tr key={s.id} className="click-row" onClick={()=>onSelect(s)}><td><strong>{s.title}</strong><small className="subcell">{s.targetDay.slice(0,10)}</small></td><td>{fmt(s.demand)} visits</td><td>{s.recommendation.recommended?.doctors??'—'}</td><td>{s.decision?.action??'PENDING'}</td></tr>)}</tbody></table></div>:<p className="empty">No saved scenarios.</p>}
-    </section>}
-  </>;
+export default function OperationsDashboard({summary,isVisitor,onScenario,onPlanning,onHistory,onRefresh}:{summary:Summary|null;isVisitor:boolean;onScenario:()=>void;onPlanning:()=>void;onHistory:()=>void;onRefresh:()=>void}){
+ const daily=summary?.daily??[],peak=daily.reduce((max,v)=>Math.max(max,v.visits),0),average=daily.length?Math.round(daily.reduce((sum,v)=>sum+v.visits,0)/daily.length):null;
+ return <>
+ <section className="vd-dashboard-hero"><div><span className="vd-kicker">VIET DUC HOSPITAL · ACADEMIC PROTOTYPE</span><h2>Outpatient planning workspace</h2><p>Predict demand, calculate staffing, allocate doctors and review a proposed plan.</p><div className="vd-hero-actions"><button className="primary" onClick={onScenario}>Start with demand forecasting <ArrowRight size={17}/></button><button className="secondary" onClick={onPlanning}>Open daily planning</button></div></div><div className="vd-hero-mark"><Stethoscope size={48}/></div></section>
+ <section className="card panel"><h2>How to use the DSS</h2><div className="vd-quick-flow">{[{n:'01',title:'Forecast demand',desc:'Estimate expected visits.'},{n:'02',title:'Daily planning',desc:'Find the required staffing.'},{n:'03',title:'Shift allocation',desc:'Allocate and simulate changes.'},{n:'04',title:'Review decision',desc:'Save and approve or reject.'}].map(x=><article key={x.n}><span>{x.n}</span><strong>{x.title}</strong><p>{x.desc}</p></article>)}</div>{!isVisitor&&<button className="secondary" onClick={onHistory}>Open decision review <ArrowRight size={16}/></button>}</section>
+ <section className="card panel vd-dashboard-data"><div className="panel-head"><div><h2>Recent outpatient demand</h2><p className="muted">Historical aggregate sample · not specialty staffing data</p></div><button className="secondary" onClick={onRefresh}><RefreshCw size={16}/> Refresh</button></div><div className="vd-dashboard-metrics">{[{label:'Latest recorded visits',value:summary&&daily.length?fmt(summary.latestRecordedVisits):'—',icon:<Activity size={18}/>},{label:'Average visits',value:average===null?'—':fmt(average),icon:<BarChart3 size={18}/>},{label:'Peak visits',value:daily.length?fmt(peak):'—',icon:<Activity size={18}/>}].map(x=><div className="ops-metric card" key={x.label}><div className="ops-metric-label"><span>{x.label}</span>{x.icon}</div><strong>{x.value}</strong></div>)}</div>
+ <div className="chart-area">{daily.length?<ResponsiveContainer width="100%" height="100%"><BarChart data={daily} margin={{top:12,right:12,bottom:4,left:-12}}><CartesianGrid vertical={false} stroke="#e6ecef"/><XAxis dataKey="day" tickFormatter={(x:string)=>x.slice(5)} tick={{fontSize:13,fill:'#465c4c'}} axisLine={false} tickLine={false}/><YAxis tick={{fontSize:13,fill:'#465c4c'}} axisLine={false} tickLine={false}/><Tooltip formatter={value=>[fmt(Number(value))+' visits','Visits']}/><Bar dataKey="visits" fill="#367a4c" radius={[4,4,0,0]} maxBarSize={40}/></BarChart></ResponsiveContainer>:<p className="empty">No visit data.</p>}</div></section>
+ </>;
 }
