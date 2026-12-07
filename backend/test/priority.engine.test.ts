@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {optimizePriority} from '../src/priority.engine';
+const base={specialty:'Orthopedics',mode:'daily',availableDoctors:10,qualifiedDoctors:8,reserveDoctors:1,currentDoctors:5,rooms:6,utilization:100,urgentMultiplier:1.5,extraDoctorCost:900000,windows:[{routine:120,urgent:30,visitsPerDoctor:20,maxDoctors:10}]};
+test('priority is served before routine; rooms, qualifications and reserves bind',()=>{const r=optimizePriority(base).recommended;assert.equal(r.doctors,6);assert.equal(r.urgentShortfall,0);assert.equal(r.routineShortfall,45);assert.equal(r.addedCostVnd,900000);});
+test('no qualified staff returns explicit shortage',()=>{const r=optimizePriority({...base,qualifiedDoctors:0,reserveDoctors:0}).recommended;assert.equal(r.doctors,0);assert.equal(r.urgentShortfall,30);assert.equal(r.routineShortfall,120);});
+test('shift plan never reuses a doctor ID; reserve remains unassigned',()=>{const r=optimizePriority({...base,mode:'shift',windows:Array.from({length:3},()=>({routine:30,urgent:12,visitsPerDoctor:20,maxDoctors:3}))}).recommended;const ids=r.assignments.flatMap(a=>a.doctorIds);assert.equal(ids.length,new Set(ids).size);assert.ok(ids.length<=7);assert.ok(r.assignments.every(a=>a.doctors<=3));assert.ok(!ids.includes('Q001'));});
+test('empty demand recommends zero staff, no extra cost',()=>{const r=optimizePriority({...base,windows:[{routine:0,urgent:0,visitsPerDoctor:20,maxDoctors:10}]}).recommended;assert.equal(r.doctors,0);assert.equal(r.addedCostVnd,0);});
+test('invalid qualification and reserve are rejected',()=>{assert.throws(()=>optimizePriority({...base,qualifiedDoctors:11}));assert.throws(()=>optimizePriority({...base,reserveDoctors:9}));});
+test('stress scenarios preserve bounds and report reserve deficit',()=>{const r=optimizePriority({...base,qualifiedDoctors:1,reserveDoctors:1});assert.equal(r.reserveDeficitOnAbsence,1);assert.equal(r.stress.length,3);});
