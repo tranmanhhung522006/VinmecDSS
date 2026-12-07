@@ -6,7 +6,7 @@ type Recommendation={urgentShortfall?:number;routineShortfall?:number;doctors?:n
 type Study={
   id:string;kind:'CAPACITY'|'SHIFT'|'PRIORITY';name:string;modelId:string;modelVersion:string;
   createdAt:string;author:{name:string;role:string};
-  outputSnapshot:{recommended?:Recommendation;reserveFeasible?:boolean;reallocation?:{event:{remainingMinutes:number;windowIndex:number;reason:string};after:{doctors:number;urgentShortfall:number;routineShortfall:number;reserveIds:string[]};reserveDeficit:number;additionalCostEstimate:number}};
+  outputSnapshot:{recommended?:Recommendation;approvalBlocked?:boolean;reserveFeasible?:boolean;reallocation?:{event:{remainingMinutes:number;windowIndex:number;reason:string};after:{doctors:number;urgentShortfall:number;routineShortfall:number;reserveIds:string[]};reserveDeficit:number;additionalCostEstimate:number}};
   review:{action:'APPROVED'|'REJECTED';rationale:string;createdAt:string;actor:{name:string}}|null;
 };
 const fmt=(n:number)=>new Intl.NumberFormat('en-GB').format(n);
@@ -46,7 +46,7 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
           const output=study.outputSnapshot?.recommended;
           const pending=!study.review;
           const revision=study.outputSnapshot?.reallocation;
-          const blocked=study.kind==='PRIORITY'&&(output?.urgentShortfall!==0||study.outputSnapshot?.reserveFeasible===false||Boolean(revision&&(revision.after.urgentShortfall>0||revision.reserveDeficit>0)));
+          const blocked=study.kind==='PRIORITY'&&(study.outputSnapshot?.approvalBlocked??(output?.urgentShortfall!==0||study.outputSnapshot?.reserveFeasible===false||Boolean(revision&&(revision.after.urgentShortfall>0||revision.reserveDeficit>0))));
           return <article key={study.id} className="study-item">
             <div className="study-item-head"><div><div className="micro">{study.kind==='PRIORITY'?'PRIORITY PLANNING':study.kind==='CAPACITY'?'CAPACITY PLANNING':'SHIFT ALLOCATION'} · v{study.modelVersion}</div><h3>{study.name}</h3>
               <p className="muted">Created by {study.author.name} · {new Date(study.createdAt).toLocaleString('en-GB')}</p></div>
@@ -55,7 +55,7 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
             <div className="study-summary"><span>Recommended allocation: <strong>{output?.doctors??output?.totalDoctorSlots??'—'} {study.kind==='SHIFT'?'doctor-slots':'doctors'}</strong></span>
               <span>Planned shortfall: <strong>{fmt(output?.planningShortfall??output?.plannedShortfall??0)} visits</strong></span>
               {study.kind==='PRIORITY'&&<span>Priority visits unmet: <strong>{fmt(output?.urgentShortfall??0)}</strong></span>}<span>Added cost: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
-            {revision&&<div className="vd-review-event"><strong>Remaining-window revision · {revision.event.remainingMinutes} min</strong><p>{revision.event.reason.replaceAll('_',' ')} · Window {revision.event.windowIndex+1} · {revision.after.doctors} active doctors · {revision.after.reserveIds.length} reserve on duty</p><p>Urgent unmet: {revision.after.urgentShortfall} · Routine unmet: {revision.after.routineShortfall} · Reserve deficit: {revision.reserveDeficit} · Extra staff-time estimate: {fmt(revision.additionalCostEstimate)} ₫</p></div>}{blocked&&!study.review&&<p className="vd-warning">Approval blocked: unresolved urgent outpatient shortage or reserve deficit. Reject or revise the plan.</p>}{study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
+            {revision&&<div className="vd-review-event"><strong>Original plan above; remaining-window revision · {revision.event.remainingMinutes} min</strong><p>{revision.event.reason.replaceAll('_',' ')} · Window {revision.event.windowIndex+1} · {revision.after.doctors} active doctors · {revision.after.reserveIds.length} reserve on duty</p><p>Urgent unmet: {revision.after.urgentShortfall} · Routine unmet: {revision.after.routineShortfall} · Reserve deficit: {revision.reserveDeficit} · Extra staff-time estimate: {fmt(revision.additionalCostEstimate)} ₫</p></div>}{blocked&&!study.review&&<p className="vd-warning">Approval blocked: unresolved urgent outpatient shortage or reserve deficit. Reject or revise the plan.</p>}{study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
               ['MANAGER','DEMO'].includes(role)?<div className="study-review-form">
                 {active===study.id?<><label className="field">Decision rationale<textarea rows={2} maxLength={500} minLength={10} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
                   <div className="button-row"><button type="button" className="secondary danger" disabled={busy} onClick={()=>void review(study,'REJECTED')}>Reject</button>
