@@ -255,15 +255,15 @@ export default function App(){
     ['data','Visit History',<Database size={18}/>],
     ['methodology','Methods & Models',<FileText size={18}/>]
   ];
-  const visibleNav=allowedTabs.flatMap(t=>nav.filter(item=>item[0]===t));
+  const navGroups:{label:string;tabs:Tab[]}[]=[{label:'OVERVIEW',tabs:['overview']},{label:'PLANNING',tabs:['scenario','capacity','ai']},{label:'DECISIONS',tabs:['studies','history']},{label:'DATA & METHODS',tabs:['data','methodology']}];
   return <div className="app-shell v05">
     {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Close menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
       <div className="brand vinmec-brand"><img src="/vietduc-logo.svg" alt="Viet Duc"/><span><strong>VIET DUC DSS</strong><small>Resource planning</small></span></div>
       <div className="side-label">{session.user.role==='DEMO'?'DEMO WORKSPACE':isVisitor?'PUBLIC ACCESS':session.user.name.toUpperCase()}</div>
-      <nav aria-label="Modules">{visibleNav.map(([k,label,icon])=>
+      <nav aria-label="Modules">{navGroups.map(group=>{const items=nav.filter(([key])=>group.tabs.includes(key)&&allowedTabs.includes(key));return items.length?<div className="vd-nav-group" key={group.label}><div className="vd-nav-label">{group.label}</div>{items.map(([k,label,icon])=>
         <button key={k} className={'nav-item '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} onClick={()=>navigate(k)} type="button">{icon}<span>{label}</span></button>
-      )}</nav>
+      )}</div>:null;})}</nav>
       <div className="side-spacer"/>
       <div className="side-dataset"><ShieldCheck size={18}/><div><strong>Synthetic data</strong></div></div>
       <div className="side-account">
