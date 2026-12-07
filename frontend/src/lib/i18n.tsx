@@ -564,7 +564,10 @@ const vi: Record<string,string> = {
   "Unmet urgent outpatient demand requires staff review.": "Lượt khám ưu tiên chưa đáp ứng cần nhân viên xét duyệt.",
   "Routine demand exceeds planned capacity.": "Nhu cầu khám thường vượt công suất kế hoạch.",
   "Reserve coverage has fallen below its minimum in the revised window; review and restore before approval.": "Dự phòng trong khung giờ điều chỉnh thấp hơn mức tối thiểu; cần khôi phục trước khi duyệt.",
-  "The revised window still has unmet urgent outpatient demand.": "Khung giờ điều chỉnh vẫn còn lượt khám ưu tiên chưa đáp ứng."
+  "The revised window still has unmet urgent outpatient demand.": "Khung giờ điều chỉnh vẫn còn lượt khám ưu tiên chưa đáp ứng.",
+  "Priority-aware Resource Planning": "Lập kế hoạch nguồn lực có ưu tiên",
+  "Staff hours": "Giờ làm việc của bác sĩ",
+  "Staff IDs are synthetic.": "Mã bác sĩ là mã giả lập."
 };
 let current: Language = 'en';
 try { if(localStorage.getItem('vietduc-language') === 'vi') current = 'vi'; } catch {}
