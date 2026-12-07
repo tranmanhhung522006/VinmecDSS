@@ -37,9 +37,9 @@ function Preview({data}:{data:AiPreview}){
     </div>
     <div className="table-wrap"><table><thead><tr><th>{tr("Doctors")}</th><th>{tr("Capacity")}</th><th>{tr("Shortfall")}</th><th>{tr("Added cost")}</th><th>{tr("Feasible")}</th></tr></thead>
       <tbody>{data.alternatives.map(a=><tr key={a.doctors} className={a.doctors===data.recommended?.doctors?'highlight-row':''}>
-        <td><strong>{a.doctors}</strong></td><td>{vn(a.capacity)}</td><td>{vn(a.gap)}</td><td>{vn(a.addedCostVnd)} ₫</td><td>{a.eligible?'Yes':tr("Infeasible")}</td>
+        <td><strong>{a.doctors}</strong></td><td>{vn(a.capacity)}</td><td>{vn(a.gap)}</td><td>{vn(a.addedCostVnd)} ₫</td><td>{a.eligible?tr("Yes"):tr("Infeasible")}</td>
       </tr>)}</tbody></table></div>
-    {data.requestedOption&&<p className="ai-requested">{tr("Requested staffing option:")} <strong>{data.requestedOption.doctors} {tr("doctors")}</strong>, capacity {vn(data.requestedOption.capacity)} visits, {data.requestedOption.eligible?'within limits':'exceeds staffing or room limits'}.</p>}
+    {data.requestedOption&&<p className="ai-requested">{tr("Requested staffing option:")} <strong>{data.requestedOption.doctors} {tr("doctors")}</strong>, capacity {vn(data.requestedOption.capacity)} visits, {data.requestedOption.eligible?tr("within limits"):'exceeds staffing or room limits'}.</p>}
   </div>;
 }
 export default function AiWorkspace({scenarios,selected,messages,status,visitor,busy,question,onQuestion,onChoose,onAnalyze,onScenario,onLogin,onClear}:Props){
@@ -49,7 +49,7 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
       <div className="ai-hero-content"><h2>{tr("AI Advisor")}</h2>
         <p>{tr("Model: LLM Advisory + DSS Engine")}</p>
         <div className="ai-hero-status"><span className={'dss-tag '+(visitor?'neutral':status?.configured?'good':'warn')}>
-          {visitor?'Public preview · No OpenAI calls':status?.configured?'AI configured':tr("AI configuration unconfirmed")}
+          {visitor?tr("Public preview · No OpenAI calls"):status?.configured?tr("AI configured"):tr("AI configuration unconfirmed")}
         </span>{status?.configured&&<small>Quota: {status.remaining}/{status.dailyLimit} model calls remaining today</small>}</div>
       </div>
     </section>
@@ -70,10 +70,10 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
         <div className="ai-conversation" aria-live="polite" aria-label={tr("AI analysis conversation")}>
           {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>{tr("No conversation yet")}</p></div>}
           {messages.map(m=><article className={'ai-chat-bubble '+(m.role==='user'?'from-user':'from-assistant')} key={m.id}>
-            <div className="ai-chat-name">{m.role==='user'?'You':m.response?.source==='OPENAI'?'OpenAI Operations Advisor':tr("DSS Advisor · Rule-based fallback")}</div>
+            <div className="ai-chat-name">{m.role==='user'?tr("You"):m.response?.source==='OPENAI'?tr("OpenAI Operations Advisor"):tr("DSS Advisor · Rule-based fallback")}</div>
             <div className="ai-chat-text">{m.text.split('\n').filter(Boolean).map((line,i)=><p key={i}>{line}</p>)}</div>
             {m.response&&<div className="ai-chat-metadata">
-              <span className={'dss-tag '+(m.response.source==='OPENAI'?'good':'neutral')}>{m.response.source==='OPENAI'?'OpenAI response':tr("Rule-based")}</span>
+              <span className={'dss-tag '+(m.response.source==='OPENAI'?'good':'neutral')}>{m.response.source==='OPENAI'?tr("OpenAI response"):tr("Rule-based")}</span>
               {m.response.cached&&<span className="ai-cached"><Clock3 size={12}/> {tr("Cached")}</span>}
               {m.response.source!=='OPENAI'&&<small>{reasonText[m.response.reason]??m.response.reason}</small>}
             </div>}
@@ -83,9 +83,9 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
           </article>)}
         </div>
         <label className="field">{tr("Next question")}<textarea value={question} rows={3} maxLength={600} onChange={e=>onQuestion(e.target.value)} placeholder={tr("Ask about risk, cost or demand changes...")}/></label>
-        <div className="ai-question-row">{presetQuestions.map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>onQuestion(tr(q))}>{tr(q)}</button>)}</div>
+        <div className="ai-question-row">{presetQuestions.map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>onQuestion(q)}>{tr(q)}</button>)}</div>
         <div className="ai-input-actions"><button type="button" className="primary" disabled={busy||question.trim().length<4} onClick={onAnalyze}>
-          {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?'Analyzing…':visitor?'View explanation':tr("Send question")}</button>
+          {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?tr("Analyzing…"):visitor?tr("View explanation"):tr("Send question")}</button>
           {messages.length>0&&<button type="button" className="secondary" disabled={busy} onClick={onClear}>{tr("Clear conversation")}</button>}
         </div>
         <p className="tiny muted ai-safety"><ShieldCheck size={14}/> {tr("Unsaved simulation · Manager review")}</p>
