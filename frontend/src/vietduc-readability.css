@@ -51,7 +51,8 @@ body{font-size:16px;line-height:1.55}
 .v05 .main input[type=checkbox],.v05 .main input[type=radio],.v05 .main input[type=range]{min-height:0}
 .v05 .main .field,.v05 .main .lab-fields .field,.v05 .main .shift-lab .shift-input-group .field,.v05 .main .resource-fields .field{font-size:15px;font-weight:600;line-height:1.45;color:#2f4736}
 .v05 .main th,.v05 .main .visit-history-scroll th,.v05 .main .lab-stress-matrix th{font-size:14px;font-weight:700;line-height:1.45;padding:12px 10px;white-space:normal;color:#284c35}
-.v05 .main td,.v05 .main td strong,.v05 .main .visit-history-scroll td,.v05 .main .lab-table-scroll td,.v05 .main .lab-stress-matrix td{font-size:14px;line-height:1.5;padding:11px 10px}
+.v05 .main td,.v05 .main .visit-history-scroll td,.v05 .main .lab-table-scroll td,.v05 .main .lab-stress-matrix td{font-size:14px;line-height:1.5;padding:11px 10px}
+.v05 .main td strong{font-size:inherit;line-height:inherit}
 .v05 .main .pill,.v05 .dss-tag,.v05 .main .lab-status{font-size:12px;line-height:1.4}
 .v05 .ops-metric-label,.v05 .ops-metric>small,.v05 .quality-grid span,.v05 .quality-grid small,.v05 .resource-summary span,.v05 .lab-metrics span,.v05 .lab-metrics small{font-size:14px;line-height:1.5;color:var(--vd-muted)}
 .v05 .ops-metric>strong{font-size:clamp(28px,2.5vw,35px);line-height:1.25}
