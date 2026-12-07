@@ -1,0 +1,89 @@
+/* Viet Duc accessibility and typography layer. Loaded after the legacy stylesheet. */
+:root{
+  font-family:"Segoe UI",Arial,sans-serif;
+  font-size:16px;
+  --vd-ink:#20372a;
+  --vd-muted:#465c4c;
+  --vd-forest:#204b35;
+  --vd-leaf:#2e7046;
+  --vd-line:#d5e0d3;
+}
+body{font-size:16px;line-height:1.55}
+.v05 .workspace{min-width:0}
+.v05 .sidebar{background:#1d402e;color:#f1f7ef;border-right:1px solid #355941;scrollbar-color:#8cab91 #1d402e;padding:22px 13px 18px}
+@media(min-width:1121px){.v05 .sidebar{width:265px}}
+.v05 .sidebar .vinmec-brand{min-height:0;padding:8px 3px 21px;margin:0 0 20px;gap:10px;border-bottom:1px solid #64826b}
+.v05 .sidebar .vinmec-brand img{width:74px;height:74px;padding:3px;background:white;border-radius:50%;object-fit:contain}
+.v05 .sidebar .vinmec-brand>span{color:#fff}
+.v05 .sidebar .vinmec-brand strong{color:#fff;font-size:21px;font-weight:750;letter-spacing:.045em;line-height:1.3}
+.v05 .sidebar .vinmec-brand small{color:#d6e7d8;font-size:14px;letter-spacing:0;line-height:1.45;margin-top:5px}
+.v05 .sidebar .side-label{font-size:12px;font-weight:700;letter-spacing:.05em;color:#e4f2e1;margin:0 12px 14px;line-height:1.5;overflow-wrap:anywhere}
+.v05 .sidebar .vd-nav-label{font-size:12px;color:#c3dfbd;letter-spacing:.075em;font-weight:700;padding:5px 12px 6px}
+.v05 .sidebar .vd-nav-group{margin:0 0 14px;gap:4px}
+.v05 .sidebar .vd-nav-group .nav-item{color:#f2f8f1;font-size:15px;font-weight:600;line-height:1.45;min-height:46px;padding:10px 11px;border-left:3px solid transparent;gap:10px}
+.v05 .sidebar .nav-item svg{flex-shrink:0;color:#d5e9d4}
+.v05 .sidebar .vd-nav-group .nav-item.active{color:white;background:#3b6a4b;border-left-color:#b4db8d}
+.v05 .sidebar .vd-nav-group .nav-item.active svg{color:white}
+.v05 .sidebar .vd-nav-group .nav-item:hover:not(.active){background:#315941;color:white}
+.v05 .sidebar button:focus-visible{outline:3px solid #c6e7aa;outline-offset:2px}
+.v05 .sidebar .side-dataset{background:#284d36;border-color:#64826b;color:#e8f4e8;padding:11px}
+.v05 .sidebar .side-dataset strong{color:#f3f8f2;font-size:13px}
+.v05 .sidebar .side-account{background:#284d36;border-color:#64826b;color:#fff;padding:12px}
+.v05 .sidebar .side-account-info strong{color:white;font-size:15px;line-height:1.4}
+.v05 .sidebar .side-account-info small,.v05 .sidebar .side-account-info .side-email{color:#e2eee1;font-size:12px;line-height:1.5}
+.v05 .sidebar .side-account-info .avatar{background:#e5f2e2;color:#285c3b}
+.v05 .sidebar .account-action,.v05 .sidebar .public-action{font-size:14px;line-height:1.45;min-height:42px;background:#f5faf3;border-color:#b6cdb5;color:#214d32}
+.v05 .sidebar .account-action:hover,.v05 .sidebar .public-action:hover{background:#dcebd7;color:#183d2b;border-color:#c1d7bd}
+/* Hierarchy, labels, controls and readable numeric values */
+.v05 .main{font-size:16px;line-height:1.55;padding-top:27px}
+.v05 .page-head h1{font-size:clamp(28px,2.65vw,36px);line-height:1.22;letter-spacing:-.025em}
+.v05 .panel h2,.v05 .card h2{font-size:21px;line-height:1.35;font-weight:700}
+.v05 .panel h3,.v05 .card h3{font-size:17px;line-height:1.4}
+.v05 .page-head p,.v05 .panel-head p,.v05 .model-note,.v05 .lab-intro p{font-size:14px;line-height:1.55;color:var(--vd-muted)}
+.v05 .breadcrumb,.v05 .top-account{font-size:14px;line-height:1.4}
+.v05 .top-account{min-height:42px;color:#28543a;border-color:#cadac9}
+.v05 .main .micro,.v05 .main .eyebrow,.vd-kicker{font-size:12px;line-height:1.5;letter-spacing:.055em;color:#45684c;font-weight:700}
+.v05 .main .tiny,.v05 .main .tiny.muted,.v05 .lab-caption,.v05 .subcell,.v05 .field small,.v05 .forecast-result small,.v05 .range-hints,.v05 .guided-action,.v05 .model-note,.v05 footer{font-size:13px;line-height:1.5;color:var(--vd-muted)}
+.v05 .main p,.v05 .main label,.v05 .main .muted{line-height:1.6}
+.v05 .main .muted{color:var(--vd-muted)}
+.v05 .primary,.v05 .secondary,.login-box .primary,.login-box .secondary{font-size:15px;line-height:1.45;min-height:44px;white-space:normal}
+.v05 .main input,.v05 .main select,.v05 .main textarea,.login-box input{font-size:16px;line-height:1.4;min-height:44px}
+.v05 .main input[type=checkbox],.v05 .main input[type=radio],.v05 .main input[type=range]{min-height:0}
+.v05 .main .field,.v05 .main .lab-fields .field,.v05 .main .shift-lab .shift-input-group .field,.v05 .main .resource-fields .field{font-size:15px;font-weight:600;line-height:1.45;color:#2f4736}
+.v05 .main th,.v05 .main .visit-history-scroll th,.v05 .main .lab-stress-matrix th{font-size:14px;font-weight:700;line-height:1.45;padding:12px 10px;white-space:normal;color:#284c35}
+.v05 .main td,.v05 .main .visit-history-scroll td,.v05 .main .lab-table-scroll td,.v05 .main .lab-stress-matrix td{font-size:14px;line-height:1.5;padding:11px 10px}
+.v05 .main td strong{font-size:inherit;line-height:inherit}
+.v05 .main .pill,.v05 .dss-tag,.v05 .main .lab-status{font-size:12px;line-height:1.4}
+.v05 .ops-metric-label,.v05 .ops-metric>small,.v05 .quality-grid span,.v05 .quality-grid small,.v05 .resource-summary span,.v05 .lab-metrics span,.v05 .lab-metrics small{font-size:14px;line-height:1.5;color:var(--vd-muted)}
+.v05 .ops-metric>strong{font-size:clamp(28px,2.5vw,35px);line-height:1.25}
+.v05 .guided-step strong{font-size:15px}.v05 .guided-step small{font-size:13px}
+.v05 .resource-config summary,.v05 .method summary,.v05 .visit-history-audit summary{font-size:15px;color:#284c35}
+.v05 .resource-config summary span,.v05 .scenario-options-header,.v05 .study-summary span,.v05 .study-item-head p,.v05 .study-review-note,.v05 .visit-history-meta span,.v05 .visit-history-listhead p,.v05 .visit-history-form-head span,.v05 .visit-history-actions>span,.v05 .visit-history-readonly,.v05 .lab-limitations p,.v05 .lab-robust-notes p{font-size:14px;line-height:1.55}
+.v05 .catalog-item dt,.v05 .catalog-type,.v05 .catalog-top,.v05 .catalog-source code{font-size:13px;line-height:1.5}
+.v05 .catalog-item dd,.v05 .catalog-banner{font-size:14px;line-height:1.6}
+.v05 .main .ai-chat-text,.v05 .main .ai-result .ai-output p,.v05 .main .ai-conversation-empty,.v05 .main .ai-chat-warnings,.v05 .main .ai-next-actions{font-size:15px;line-height:1.7}
+.v05 .main .ai-prompt,.v05 .main .ai-feature p,.v05 .main .ai-empty-case p,.v05 .main .ai-current-case small,.v05 .main .ai-current-case span,.v05 .main .ai-safety,.v05 .main .ai-guest-note span{font-size:14px;line-height:1.55}
+.v05 .main .ai-chat-name,.v05 .main .ai-chat-metadata small,.v05 .main .ai-result-label small,.v05 .main .ai-cached{font-size:13px;line-height:1.5}
+.v05 .vd-planner{font-size:16px}
+.v05 .vd-intro h2{font-size:28px;line-height:1.25}
+.v05 .vd-intro p,.v05 .vd-dashboard-hero p{font-size:16px;line-height:1.6}
+.v05 .vd-switch button{font-size:15px;min-height:42px}
+.v05 .vd-fields{row-gap:8px;column-gap:14px}
+.v05 .vd-input .vd-field{font-size:15px;line-height:1.5}
+.v05 .vd-safety p,.v05 .vd-assumptions,.v05 .vd-detail p,.v05 .vd-warning,.v05 .vd-boundary,.v05 .vd-required small,.v05 .vd-shift-result>span,.v05 .vd-shift-result>small,.v05 .vd-transfer-note,.v05 .vd-advice p,.v05 .vd-metrics span{font-size:14px;line-height:1.6}
+.v05 .vd-boundary svg{flex-shrink:0}
+.v05 .vd-detail summary,.v05 .vd-advanced{font-size:15px;font-weight:650}
+.v05 .vd-metrics strong{font-size:26px;line-height:1.25}
+.v05 .vd-shift-result>strong{font-size:15px}.v05 .vd-shift-count small{font-size:13px}
+.v05 .vd-required strong{font-size:32px}
+.v05 .vd-results table th,.v05 .vd-results table td{font-size:14px;line-height:1.5}
+.v05 .vd-shift-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.v05 .recharts-cartesian-axis-tick-value{font-size:13px;fill:#465c4c}
+.v05 .recharts-default-tooltip{font-size:14px;line-height:1.5}
+.role-login .role-choice-text strong{font-size:17px;line-height:1.4}
+.role-login .role-choice-text small,.role-login .role-picker-brand,.role-login .role-picker .login-hint,.role-login .login-footnote,.role-login .login-hero .eyebrow{font-size:14px;line-height:1.5}
+.role-login .login-hero p,.role-login .login-box label{font-size:16px;line-height:1.5}
+.role-login .role-choice{min-height:64px}
+@media(max-width:1240px){.v05 .vd-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.v05 .sidebar{width:min(310px,90vw)}.v05 .main{padding:20px 14px 32px}.v05 .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.v05 .page-head h1{font-size:28px}.v05 .vd-intro h2{font-size:25px}.v05 .panel-head{flex-wrap:wrap}}
+@media(max-width:520px){.v05 .vd-fields,.v05 .vd-shift-grid{grid-template-columns:minmax(0,1fr)}.v05 .sidebar .vinmec-brand img{width:60px;height:60px}}
