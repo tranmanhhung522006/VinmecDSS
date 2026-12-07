@@ -40,8 +40,8 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
     <section className="card panel">
       <div className="panel-head"><div><div className="micro">{tr("DECISION RECORDS")}</div><h2>{tr("Analysis & Review")}</h2><p className="muted">{tr("Manager or Demo can approve or reject each study once.")}</p></div>
         <button type="button" className="secondary" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={15}/> {tr("Refresh")}</button></div>
-      {error&&<p role="alert" className="lab-error">{error}</p>}
-      {notice&&<p className="study-notice" role="status">{notice}</p>}
+      {error&&<p role="alert" className="lab-error">{tr(error)}</p>}
+      {notice&&<p className="study-notice" role="status">{tr(notice)}</p>}
       {loading?<p className="muted">{tr("Loading saved studies…")}</p>:records.length===0?<div className="empty"><ClipboardCheck size={28}/><p>{tr("No studies. Save an analysis from Capacity Planning or Shift Allocation.")}</p></div>:
         <div className="study-list">{records.map(study=>{
           const output=study.outputSnapshot?.recommended;
@@ -49,7 +49,7 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
           const revision=study.outputSnapshot?.reallocation;
           const blocked=study.kind==='PRIORITY'&&(study.outputSnapshot?.approvalBlocked??(output?.urgentShortfall!==0||study.outputSnapshot?.reserveFeasible===false||Boolean(revision&&(revision.after.urgentShortfall>0||revision.reserveDeficit>0))));
           return <article key={study.id} className="study-item">
-            <div className="study-item-head"><div><div className="micro">{study.kind==='PRIORITY'?'PRIORITY PLANNING':study.kind==='CAPACITY'?'CAPACITY PLANNING':tr("SHIFT ALLOCATION")} · v{study.modelVersion}</div><h3>{study.name}</h3>
+            <div className="study-item-head"><div><div className="micro">{study.kind==='PRIORITY'?tr("PRIORITY PLANNING"):study.kind==='CAPACITY'?tr("CAPACITY PLANNING"):tr("SHIFT ALLOCATION")} · v{study.modelVersion}</div><h3>{study.name}</h3>
               <p className="muted">Created by {study.author.name} · {new Date(study.createdAt).toLocaleString('en-GB')}</p></div>
               <span className={'pill '+(pending?'neutral':study.review?.action==='APPROVED'?'good':'bad')}>{pending?'PENDING':study.review?.action==='APPROVED'?'APPROVED':'REJECTED'}</span>
             </div>
