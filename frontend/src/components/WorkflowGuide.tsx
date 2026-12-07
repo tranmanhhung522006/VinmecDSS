@@ -1,7 +1,7 @@
 import {tr} from '../lib/i18n';
 import {ArrowRight,ClipboardCheck,CalendarClock,SlidersHorizontal,BookOpen} from 'lucide-react';
 type WorkflowTab='overview'|'scenario'|'history'|'methodology'|'capacity'|'shifts'|'studies';
-type Props={role:string;current:WorkflowTab;hasScenario:boolean;hasDecision:boolean;onNavigate:(tab:WorkflowTab)=>void};
+type Props={role:string;current:string;hasScenario:boolean;hasDecision:boolean;onNavigate:(tab:WorkflowTab)=>void};
 const steps=[
  {id:1,label:'Forecast',detail:'Estimate visits',tab:'scenario' as const,icon:BookOpen},
  {id:2,label:'Plan',detail:'Calculate doctor needs',tab:'capacity' as const,icon:SlidersHorizontal},
