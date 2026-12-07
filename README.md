@@ -13,7 +13,7 @@ A public, interactive **academic demonstration** of outpatient demand forecastin
 
 Visitors can inspect a real database-backed dashboard, run historical forecasts, and compare staffing scenarios. Public requests do not create records, approve decisions, or consume OpenAI API credit.
 
-Protected staff roles can save scenarios and decisions. Only a **MANAGER** can finalize an approval or rejection. The production deployment has **no shared default password**; add a private `DEMO_PASSWORD` in Render to create staff accounts.
+Protected staff roles can save scenarios and decisions. Only a **MANAGER** or the explicitly enabled academic **DEMO** role can finalize an approval or rejection. The production deployment has **no shared default password**; add a private `DEMO_PASSWORD` in Render to create staff accounts.
 
 ## Project structure
 
@@ -76,9 +76,9 @@ GitHub Actions runs these checks automatically. A clean build does not by itself
 
 The read-only \`GET /api/public/model-catalog\` endpoint returns the implemented forecasting, validation, scenario, capacity planning and AI-advisory models with their limitations. The separate Capacity Planning Lab uses exhaustive enumeration for one constrained staffing variable; it does not replace the existing manager-approved three-option scenario workflow. See [DSS architecture](docs/DSS_ARCHITECTURE.md) and [Capacity Planning Lab](docs/CAPACITY_LAB.md).
 
-## Priority-aware planning (Viet Duc branch)
+## Priority-aware planning (Viet Duc prototype)
 
-The default Resource Planning page runs a new deterministic, server-side model: staff-confirmed urgent outpatient visits consume weighted workload units before routine demand; rooms, eligible staff, protected reserves and per-window limits constrain allocation. Each shift assigns a synthetic doctor at most once per day. Specialty is a simulated, manually specified pool, not a verified roster. Stress cases reoptimize demand +30%, urgent demand +50%, and loss of one eligible doctor. Saved PRIORITY studies are recomputed on the server and reviewed by a manager. Use a separate Neon database for this branch; never connect it to the original Vinmec database.
+Daily Planning and Shift Allocation run a deterministic, server-side minute-based model. Staff-confirmed urgent outpatient visits are prioritized before routine demand. Qualified doctor availability is an external input remaining after operating-room and inpatient commitments; additional absences, rooms, protected reserves and window limits constrain allocation. Three four-hour windows are supported, with at most two windows per synthetic doctor (eight hours). Specialty pools are fictional, not verified rosters. Stress cases reoptimize demand +30%, urgent demand +50%, and loss of one eligible doctor. Saved PRIORITY studies are recomputed on the server and reviewed by a manager. Use a separate Neon database for this branch; never connect it to the original Vinmec database.
 
 ## Legacy forecasting and scenario algorithm
 
@@ -97,6 +97,6 @@ Illustrative scenario: 200 baseline visits +30% = 260 demand; eight doctors prov
 - Public What-if analyses are **non-persistent**; staff-only saved results are stored in Neon.
 - Server-side AI is advisory and limited by `AI_MAX_CALLS` as an application-level safeguard. Set a real billing limit in your OpenAI account; the safeguard is **not** a spending guarantee.
 - Role-based authorization is prototype-grade and not suitable for processing real healthcare data; see [`ARCHITECTURE.md`](ARCHITECTURE.md).
-- Do **not** confuse the 14-week hypothetical Viet Duc implementation plan in the academic report with the software development and deployment steps here.
+- The final hypothetical hospital implementation baseline is 10 May–27 August 2027 (80 working days, 37 work packages, VND 880 million). It proposes read-only HIS aggregate ETL, on-premises hosting, local GPU-assisted LLM and managed BYOD (SSO/MFA, MDM/MAM, VPN). These are proposed implementation deliverables, not deployed features of this cloud prototype. Render, Neon and optional OpenAI are used for fictional academic data only.
 
 **Deploy instructions:** [`docs/DEPLOY_RENDER_NEON.md`](docs/DEPLOY_RENDER_NEON.md)
