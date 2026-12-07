@@ -283,11 +283,11 @@ export default function App(){
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
   {session.user.role!=='ADMIN'&&tab==='overview'&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
   {tab==='overview'&&<OperationsDashboard summary={summary} quality={forecastQuality} scenarios={scenarios} isVisitor={isVisitor}
-    onScenario={()=>navigate('scenario')} onPlanning={()=>navigate('capacity')} onHistory={()=>navigate('history')}
+    onScenario={()=>navigate('scenario')} onPlanning={()=>navigate(allowedTabs.includes('capacity')?'capacity':'studies')} onHistory={()=>navigate('history')}
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
-  {tab==='capacity'&&<PriorityPlanning forecast={forecast?.predictedVisits} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
+  {tab==='capacity'&&<PriorityPlanning forecast={forecastReady&&demandSource==='history'?forecast?.predictedVisits:undefined} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
   {tab==='shifts'&&<PriorityPlanning key="shift" initialMode="shift" token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
   {tab==='ai'&&<AiWorkspace
