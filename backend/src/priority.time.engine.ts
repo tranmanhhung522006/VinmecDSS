@@ -162,10 +162,10 @@ export function analyzePriority(raw:unknown){
   const doctors=int(x.availableDoctors,'Available doctors',p.reserveDoctors,100);
   // Preserve any explicit qualification gap; never include a reserve in the active pool.
   const qualified=Math.max(p.reserveDoctors,Math.min(doctors,doctors-(p.availableDoctors-p.qualifiedDoctors)));
-  const unavailable=int(x.unavailableDoctors,'Unavailable active doctors',0,qualified-p.reserveDoctors);
+  const unavailableDelta=int(x.unavailableDelta,'Additional unavailable doctors',-100,100);
   const q=changeAssumptions(p,demand,productivity,windowIndex);
   const next:TimeInput={...q,availableDoctors:doctors,qualifiedDoctors:qualified,extraDoctorCost:Math.round(p.extraDoctorCost*(1+cost/100)),
-   windows:q.windows.map((w,i)=>({...w,unavailableDoctors:windowIndex===-1||i===windowIndex?unavailable:Math.min(w.unavailableDoctors,qualified-p.reserveDoctors)}))};
+   windows:q.windows.map((w,i)=>{const existing=Math.min(w.unavailableDoctors,qualified-p.reserveDoctors);const unavailable=windowIndex===-1||i===windowIndex?existing+unavailableDelta:existing;return {...w,unavailableDoctors:int(unavailable,'Unavailable doctors in window '+(i+1),0,qualified-p.reserveDoctors)};})};
   const fixed=fixedPlan(next,base.recommended),replanned=solve(next);
   return {action:'what-if' as const,original,fixed:analysisSummary(fixed.plan,fixed.reserveFeasible),replanned:analysisSummary(replanned.recommended,replanned.reserveFeasible),demand:next.windows.reduce((n,w)=>n+w.routine+w.urgent,0),routineMinutes:next.routineMinutes,urgentMinutes:next.urgentMinutes,availableDoctors:doctors,synthetic:true};
  }
