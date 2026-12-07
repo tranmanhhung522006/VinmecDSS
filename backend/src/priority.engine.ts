@@ -4,13 +4,14 @@
  * Each selected specialty has one disjoint pool of eligible synthetic doctors.
  * Shift mode conservatively assigns each doctor to at most one planning window.
  */
+import {optimizeTime,type TimeInput} from './priority.time.engine';
 export type WindowInput={routine:number;urgent:number;visitsPerDoctor:number;maxDoctors:number};
-export type PriorityInput={specialty:string;mode:'daily'|'shift';availableDoctors:number;qualifiedDoctors:number;reserveDoctors:number;currentDoctors:number;rooms:number;utilization:number;urgentMultiplier:number;extraDoctorCost:number;windows:WindowInput[]};
+export type LegacyPriorityInput={specialty:string;mode:'daily'|'shift';availableDoctors:number;qualifiedDoctors:number;reserveDoctors:number;currentDoctors:number;rooms:number;utilization:number;urgentMultiplier:number;extraDoctorCost:number;windows:WindowInput[]};
 type Allocation={name:string;doctors:number;doctorIds:string[];routine:number;urgent:number;urgentServed:number;routineServed:number;urgentShortfall:number;routineShortfall:number;capacity:number;workload:number;unusedCapacity:number};
 type Plan={assignments:Allocation[];doctors:number;urgentShortfall:number;routineShortfall:number;plannedShortfall:number;addedCostVnd:number;capacity:number;workload:number;unusedCapacity:number};
 const integer=(n:unknown,label:string,min:number,max:number):number=>{if(typeof n!=='number'||!Number.isInteger(n)||n<min||n>max)throw new Error(label+' must be an integer between '+min+' and '+max);return n;};
 const record=(x:unknown):Record<string,unknown>=>{if(!x||typeof x!=='object'||Array.isArray(x))throw new Error('Invalid planning input');return x as Record<string,unknown>;};
-export function parsePriorityInput(raw:unknown):PriorityInput{
+export function parsePriorityInput(raw:unknown):LegacyPriorityInput{
  const x=record(raw);
  const specialty=String(x.specialty);
  if(!['General Surgery','Orthopedics','Neurosurgery'].includes(specialty))throw new Error('Select a simulated specialty');
@@ -30,14 +31,14 @@ export function parsePriorityInput(raw:unknown):PriorityInput{
  return {specialty,mode,availableDoctors,qualifiedDoctors,reserveDoctors,currentDoctors,rooms,utilization,urgentMultiplier:multiplier,extraDoctorCost,windows};
 }
 const names=['07:00–11:00','11:00–15:00','15:00–19:00'];
-function allocation(p:PriorityInput,w:WindowInput,i:number,d:number):Allocation{
+function allocation(p:LegacyPriorityInput,w:WindowInput,i:number,d:number):Allocation{
  const factor=Math.round(p.urgentMultiplier*10);
  const cap=Math.floor(d*w.visitsPerDoctor*p.utilization/100)*10;
  const urgentServed=Math.min(w.urgent,Math.floor(cap/factor));
  const routineServed=Math.min(w.routine,Math.floor((cap-urgentServed*factor)/10));
  return {name:p.mode==='daily'?'Whole day':names[i],doctors:d,doctorIds:[],routine:w.routine,urgent:w.urgent,urgentServed,routineServed,urgentShortfall:w.urgent-urgentServed,routineShortfall:w.routine-routineServed,capacity:cap/10,workload:(w.urgent*factor+w.routine*10)/10,unusedCapacity:(cap-urgentServed*factor-routineServed*10)/10};
 }
-function summarize(p:PriorityInput,rows:Allocation[]):Plan{
+function summarize(p:LegacyPriorityInput,rows:Allocation[]):Plan{
  let index=0;
  const assignments=rows.map(r=>({...r,doctorIds:Array.from({length:r.doctors},()=> 'Q'+String(p.reserveDoctors+ ++index).padStart(3,'0'))}));
  const sum=(key:'doctors'|'urgentShortfall'|'routineShortfall'|'capacity'|'workload'|'unusedCapacity')=>rows.reduce((n,r)=>n+r[key],0);
@@ -45,7 +46,7 @@ function summarize(p:PriorityInput,rows:Allocation[]):Plan{
  return {assignments,doctors,urgentShortfall,routineShortfall,plannedShortfall:urgentShortfall+routineShortfall,addedCostVnd:Math.max(0,doctors-p.currentDoctors)*p.extraDoctorCost,capacity:sum('capacity'),workload:sum('workload'),unusedCapacity:sum('unusedCapacity')};
 }
 const rank=(a:Plan,b:Plan)=>a.urgentShortfall-b.urgentShortfall||a.plannedShortfall-b.plannedShortfall||a.addedCostVnd-b.addedCostVnd||a.doctors-b.doctors||a.unusedCapacity-b.unusedCapacity;
-function feasiblePlans(p:PriorityInput):Plan[]{
+function feasiblePlans(p:LegacyPriorityInput):Plan[]{
  const pool=p.qualifiedDoctors-p.reserveDoctors;
  // Dynamic programming: retain best prefix for each count of assigned doctors.
  // Shortfall and capacity terms are additive; for equal count the cost is identical.
@@ -61,10 +62,10 @@ function feasiblePlans(p:PriorityInput):Plan[]{
  });
  return [...dp.values()].sort(rank);
 }
-function solve(p:PriorityInput){return feasiblePlans(p)[0];}
-export function optimizePriority(raw:unknown){
- const inputs=parsePriorityInput(raw),options=feasiblePlans(inputs),recommended=options[0];
- const stress=(label:string,p:PriorityInput)=>{const plan=solve(p);let left=p.qualifiedDoctors-p.reserveDoctors;const fixed=summarize(p,p.windows.map((w,i)=>{const n=Math.min(recommended.assignments[i].doctors,left,p.rooms,w.maxDoctors);left-=n;return allocation(p,w,i,n);}));return {label,doctors:plan.doctors,urgentShortfall:plan.urgentShortfall,routineShortfall:plan.routineShortfall,addedCostVnd:plan.addedCostVnd,fixedDoctors:fixed.doctors,fixedUrgentShortfall:fixed.urgentShortfall,fixedRoutineShortfall:fixed.routineShortfall};};
+function solve(p:LegacyPriorityInput){return feasiblePlans(p)[0];}
+function optimizeLegacyPriority(raw:unknown){
+ const inputs=parseLegacyPriorityInput(raw),options=feasiblePlans(inputs),recommended=options[0];
+ const stress=(label:string,p:LegacyPriorityInput)=>{const plan=solve(p);let left=p.qualifiedDoctors-p.reserveDoctors;const fixed=summarize(p,p.windows.map((w,i)=>{const n=Math.min(recommended.assignments[i].doctors,left,p.rooms,w.maxDoctors);left-=n;return allocation(p,w,i,n);}));return {label,doctors:plan.doctors,urgentShortfall:plan.urgentShortfall,routineShortfall:plan.routineShortfall,addedCostVnd:plan.addedCostVnd,fixedDoctors:fixed.doctors,fixedUrgentShortfall:fixed.urgentShortfall,fixedRoutineShortfall:fixed.routineShortfall};};
  const surge={...inputs,windows:inputs.windows.map(w=>({...w,routine:Math.ceil(w.routine*1.3),urgent:Math.ceil(w.urgent*1.3)}))};
  const urgentSurge={...inputs,windows:inputs.windows.map(w=>({...w,urgent:Math.ceil(w.urgent*1.5)}))};
  const q=Math.max(0,inputs.qualifiedDoctors-1),a=Math.max(0,inputs.availableDoctors-1);
@@ -74,4 +75,10 @@ export function optimizePriority(raw:unknown){
  if(recommended.routineShortfall)warnings.push('Routine demand exceeds planned capacity.');
  if(inputs.currentDoctors>Math.min(inputs.rooms,inputs.qualifiedDoctors-inputs.reserveDoctors)&&inputs.mode==='daily')warnings.push('Reference staffing exceeds the eligible active capacity.');
  return {inputs,recommended,options:options.map(({assignments,...p})=>({...p,windowDoctors:assignments.map(a=>a.doctors)})),stress:[stress('Demand +30%',surge),stress('Priority demand +50%',urgentSurge),stress(inputs.qualifiedDoctors?'One qualified doctor unavailable':'No qualified doctors available',absence)],reserveDeficitOnAbsence:Math.max(0,inputs.reserveDoctors-absence.reserveDoctors),warnings,modelId:'optimization.priority-outpatient',modelVersion:'1.1.0',synthetic:true,persisted:false};
+}
+
+export type PriorityInput=LegacyPriorityInput|TimeInput;
+export function optimizePriority(raw:unknown){
+ if(raw&&typeof raw==='object'&&'timeModel' in raw&&(raw as {timeModel?:unknown}).timeModel===true)return optimizeTime(raw);
+ return optimizeLegacyPriority(raw);
 }
