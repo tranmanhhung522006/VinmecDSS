@@ -99,8 +99,8 @@ export class StudyController {
     if(!study)throw new NotFoundException('Decision analysis not found');
     if(study.review)throw new ConflictException('Decision analysis is already finalized');
     if(study.kind==='PRIORITY'&&body.action==='APPROVED'){
-      const snapshot=study.outputSnapshot as {recommended?:{urgentShortfall?:number}};
-      if(snapshot.recommended?.urgentShortfall!==0)throw new BadRequestException('Unresolved priority shortage: reject or revise the plan before approval.');
+      const snapshot=study.outputSnapshot as {recommended?:{urgentShortfall?:number};approvalBlocked?:boolean;reserveFeasible?:boolean;reallocation?:{after:{urgentShortfall:number};reserveDeficit?:number}};
+      if(snapshot.approvalBlocked??(snapshot.reserveFeasible===false||Boolean(snapshot.reallocation?.reserveDeficit)||Boolean(snapshot.reallocation&&snapshot.reallocation.after.urgentShortfall!==0)||snapshot.recommended?.urgentShortfall!==0))throw new BadRequestException('Unresolved priority shortage or reserve deficit: reject or revise the plan before approval.');
     }
     try{
       return await this.db.studyReview.create({

@@ -87,3 +87,6 @@ body{font-size:16px;line-height:1.55}
 @media(max-width:1240px){.v05 .vd-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:720px){.v05 .sidebar{width:min(310px,90vw)}.v05 .main{padding:20px 14px 32px}.v05 .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.v05 .page-head h1{font-size:28px}.v05 .vd-intro h2{font-size:25px}.v05 .panel-head{flex-wrap:wrap}}
 @media(max-width:520px){.v05 .vd-fields,.v05 .vd-shift-grid{grid-template-columns:minmax(0,1fr)}.v05 .sidebar .vinmec-brand img{width:60px;height:60px}}
+
+/* Remaining-window reallocation */
+.v05 .vd-event{margin-top:22px;border-top:1px solid #d5e0d3;padding-top:14px}.v05 .vd-event-form{margin-top:15px;padding:16px;background:#f5f8f3;border:1px solid #d5e0d3;border-radius:8px}.v05 .vd-event-form fieldset{border:0;margin:0;padding:0;min-width:0}.v05 .vd-event-form p,.v05 .vd-event-result p,.v05 .vd-review-event p{font-size:14px;line-height:1.6}.v05 .vd-event-result,.v05 .vd-review-event{margin-top:15px;border:1px solid #d5e0d3;border-left:4px solid #367a4c;padding:14px;border-radius:8px;background:#fff}.v05 .vd-confirm{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5;margin:12px 0}.v05 .vd-confirm input{flex-shrink:0;margin-top:4px}
