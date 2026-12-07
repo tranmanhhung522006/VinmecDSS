@@ -1,6 +1,6 @@
 /** Synthetic time-based outpatient planning. Not a clinical triage or live roster system. */
 export type TimeWindow={routine:number;urgent:number;maxDoctors:number;rooms:number;unavailableDoctors:number;reserveUnavailable:number;reserveRequired:number};
-export type ChangeEvent={windowIndex:number;remainingMinutes:number;routineRemaining:number;urgentRemaining:number;divertedDoctors:number;additionalDoctors:number;reason:'emergency_diversion'|'staff_absence'|'demand_change'};
+export type ChangeEvent={windowIndex:number;remainingMinutes:number;routineRemaining:number;urgentRemaining:number;divertedDoctors:number;reserveDiverted:number;additionalDoctors:number;reason:'emergency_diversion'|'staff_absence'|'demand_change'};
 export type TimeInput={timeModel:true;specialty:string;mode:'daily'|'shift';availableDoctors:number;qualifiedDoctors:number;reserveDoctors:number;currentDoctors:number;rooms:number;utilization:number;routineMinutes:number;urgentMinutes:number;urgentMultiplier:number;extraDoctorCost:number;windows:TimeWindow[];targetDate?:string;event?:ChangeEvent};
 type Row={name:string;doctors:number;doctorIds:string[];reserveIds:string[];routine:number;urgent:number;urgentServed:number;routineServed:number;urgentShortfall:number;routineShortfall:number;capacity:number;workload:number;unusedCapacity:number};
 type Plan={assignments:Row[];doctors:number;doctorSlots:number;staffMinutes:number;urgentShortfall:number;routineShortfall:number;plannedShortfall:number;addedCostVnd:number;capacity:number;workload:number;unusedCapacity:number};
@@ -20,7 +20,7 @@ export function parseTimeInput(raw:unknown):TimeInput{
  let targetDate:string|undefined;
  if(x.targetDate!==undefined){if(typeof x.targetDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.targetDate)||!Number.isFinite(Date.parse(x.targetDate))||new Date(x.targetDate).toISOString().slice(0,10)!==x.targetDate)throw Error('Invalid target date');targetDate=x.targetDate;}
  let event:ChangeEvent|undefined;
- if(x.event!==undefined){if(mode!=='shift')throw Error('Reallocation requires a shift plan');const e=obj(x.event);if(e.reason!=='emergency_diversion'&&e.reason!=='staff_absence'&&e.reason!=='demand_change')throw Error('Select a reason');event={reason:e.reason,windowIndex:int(e.windowIndex,'Window',0,2),remainingMinutes:int(e.remainingMinutes,'Remaining minutes',1,240),routineRemaining:int(e.routineRemaining,'Remaining routine visits',0,100000),urgentRemaining:int(e.urgentRemaining,'Remaining urgent visits',0,100000),divertedDoctors:int(e.divertedDoctors,'Diverted doctors',0,100),additionalDoctors:int(e.additionalDoctors,'Confirmed additional doctors',0,100)};}
+ if(x.event!==undefined){if(mode!=='shift')throw Error('Reallocation requires a shift plan');const e=obj(x.event);if(e.reason!=='emergency_diversion'&&e.reason!=='staff_absence'&&e.reason!=='demand_change')throw Error('Select a reason');event={reason:e.reason,windowIndex:int(e.windowIndex,'Window',0,2),remainingMinutes:int(e.remainingMinutes,'Remaining minutes',1,240),routineRemaining:int(e.routineRemaining,'Remaining routine visits',0,100000),urgentRemaining:int(e.urgentRemaining,'Remaining urgent visits',0,100000),divertedDoctors:int(e.divertedDoctors,'Diverted doctors',0,100),reserveDiverted:int(e.reserveDiverted??0,'Reserve staff diverted',0,100),additionalDoctors:int(e.additionalDoctors,'Confirmed additional doctors',0,100)};}
  return {timeModel:true,specialty,mode,availableDoctors,qualifiedDoctors,reserveDoctors,currentDoctors,rooms,utilization,routineMinutes,urgentMinutes,urgentMultiplier:urgentMinutes/routineMinutes,extraDoctorCost,windows,targetDate,event};
 }
 const id=(n:number)=>'Q'+String(n).padStart(3,'0');
@@ -88,6 +88,8 @@ function eventResult(p:TimeInput,baseline:Plan){
  const e=p.event;if(!e)return undefined;
  const w=p.windows[e.windowIndex],original=baseline.assignments[e.windowIndex];
  if(e.divertedDoctors>original.doctors)throw Error('Diverted doctors exceed planned active staff in this window');
+ if(e.reserveDiverted>original.reserveIds.length)throw Error('Diverted reserve staff exceed the planned reserve for this window');
+ const reserveIds=original.reserveIds.slice(e.reserveDiverted),reserveDeficit=Math.max(0,w.reserveRequired-reserveIds.length);
  const remaining=original.doctorIds.slice(e.divertedDoctors);
  const diverted=original.doctorIds.slice(0,e.divertedDoctors);
  const active=eligible(p,false),usedElsewhere=(staff:string)=>baseline.assignments.filter((r,i)=>i!==e.windowIndex&&r.doctorIds.includes(staff)).length;
@@ -97,15 +99,15 @@ function eventResult(p:TimeInput,baseline:Plan){
  if(e.additionalDoctors>maxExtra)throw Error('Confirmed additional doctors exceed eligible staff, remaining duty or room limits (maximum '+maxExtra+')');
  const remainingDemand={...w,routine:e.routineRemaining,urgent:e.urgentRemaining};
  const before={...row(p,remainingDemand,e.windowIndex,original.doctors,e.remainingMinutes),doctorIds:original.doctorIds,reserveIds:original.reserveIds};
- const afterDiversion={...row(p,remainingDemand,e.windowIndex,remaining.length,e.remainingMinutes),doctorIds:remaining,reserveIds:original.reserveIds};
+ const afterDiversion={...row(p,remainingDemand,e.windowIndex,remaining.length,e.remainingMinutes),doctorIds:remaining,reserveIds};
  let after=afterDiversion;
- for(let i=1;i<=e.additionalDoctors;i++){const test=row(p,remainingDemand,e.windowIndex,remaining.length+i,e.remainingMinutes);if(test.urgentShortfall<after.urgentShortfall||test.urgentShortfall===after.urgentShortfall&&test.urgentShortfall+test.routineShortfall<after.urgentShortfall+after.routineShortfall)after={...test,doctorIds:[...remaining,...candidates.slice(0,i)],reserveIds:original.reserveIds};}
+ for(let i=1;i<=e.additionalDoctors;i++){const test=row(p,remainingDemand,e.windowIndex,remaining.length+i,e.remainingMinutes);if(test.urgentShortfall<after.urgentShortfall||test.urgentShortfall===after.urgentShortfall&&test.urgentShortfall+test.routineShortfall<after.urgentShortfall+after.routineShortfall)after={...test,doctorIds:[...remaining,...candidates.slice(0,i)],reserveIds};}
  const addedDoctorMinutes=(after.doctors-remaining.length)*e.remainingMinutes;
- return {event:e,before,afterDiversion,after,divertedDoctorIds:diverted,maxExtra,addedDoctorMinutes,additionalCostEstimate:Math.round(addedDoctorMinutes*p.extraDoctorCost/480),otherWindowsUnchanged:true,synthetic:true};
+ return {event:e,before,afterDiversion,after,reserveDeficit,divertedReserveIds:original.reserveIds.slice(0,e.reserveDiverted),divertedDoctorIds:diverted,maxExtra,addedDoctorMinutes,additionalCostEstimate:Math.round(addedDoctorMinutes*p.extraDoctorCost/480),otherWindowsUnchanged:true,synthetic:true};
 }
 export function optimizeTime(raw:unknown){
  const inputs=parseTimeInput(raw),p=inputs,base=solve(p,true),recommended=base.recommended;
- const stress=(label:string,next:TimeInput,absence=false)=>{
+ const stress=(label:string,next:TimeInput)=>{
   const replanned=solve(next),active=eligible(next,false);
   const fixed=summary(next,recommended.assignments.map((r,i)=>{const ids=r.doctorIds.filter(s=>active[Number(s.slice(1))-next.reserveDoctors-1]?.includes(i));return {...row(next,next.windows[i],i,ids.length,next.mode==='daily'?480:240),doctorIds:ids};}));
   return {label,doctors:replanned.recommended.doctors,urgentShortfall:replanned.recommended.urgentShortfall,routineShortfall:replanned.recommended.routineShortfall,addedCostVnd:replanned.recommended.addedCostVnd,fixedDoctors:fixed.doctors,fixedUrgentShortfall:fixed.urgentShortfall,fixedRoutineShortfall:fixed.routineShortfall,reserveFeasible:replanned.reserveFeasible};
@@ -116,6 +118,7 @@ export function optimizeTime(raw:unknown){
  if(recommended.urgentShortfall)warnings.push('Unmet urgent outpatient demand requires staff review.');
  if(recommended.routineShortfall)warnings.push('Routine demand exceeds planned capacity.');
  const reallocation=eventResult(p,recommended);
+ if(reallocation?.reserveDeficit)warnings.push('Reserve coverage has fallen below its minimum in the revised window; review and restore before approval.');
  if(reallocation?.after.urgentShortfall)warnings.push('The revised window still has unmet urgent outpatient demand.');
  return {inputs,recommended,options:base.options,stress:[stress('Demand +30%',{...p,windows:p.windows.map(w=>({...w,routine:Math.ceil(w.routine*1.3),urgent:Math.ceil(w.urgent*1.3)}))}),stress('Priority demand +50%',{...p,windows:p.windows.map(w=>({...w,urgent:Math.ceil(w.urgent*1.5)}))}),stress(p.qualifiedDoctors>p.reserveDoctors?'One active qualified doctor unavailable':'No active qualified doctor available',absence)],reserveDeficitOnAbsence:0,reserveFeasible:base.reserveFeasible,reallocation,warnings,modelId:'optimization.priority-outpatient',modelVersion:'2.0.0',workloadUnit:'minutes',synthetic:true,persisted:false};
 }
