@@ -49,8 +49,13 @@ function roster(availability:number[][],counts:number[],startId:number,maxWindow
 function row(p:TimeInput,w:TimeWindow,i:number,d:number,minutes:number):Row{
  const perDoctor=Math.floor(minutes*p.utilization/100);
  const capacity=p.mode==='daily'?Math.min(d*perDoctor,Math.floor(w.rooms*720*p.utilization/100)):d*perDoctor;
- // Pooled planning estimate, not individual patient scheduling.
- const urgentServed=Math.min(w.urgent,Math.floor(capacity/p.urgentMinutes)),routineServed=Math.min(w.routine,Math.floor((capacity-urgentServed*p.urgentMinutes)/p.routineMinutes));
+ // Conservative integer-visit estimate: a visit must fit on one doctor's remaining time.
+ // Pack urgent visits first, then fill whole routine visits in remaining individual time.
+ const perUrgent=Math.floor(perDoctor/p.urgentMinutes);
+ const urgentServed=Math.min(w.urgent,d*perUrgent,Math.floor(capacity/p.urgentMinutes));
+ const full=perUrgent?Math.floor(urgentServed/perUrgent):0,partial=perUrgent?urgentServed%perUrgent:0;
+ const routineCapacity=full*Math.floor((perDoctor-perUrgent*p.urgentMinutes)/p.routineMinutes)+(partial?Math.floor((perDoctor-partial*p.urgentMinutes)/p.routineMinutes):0)+(d-full-(partial?1:0))*Math.floor(perDoctor/p.routineMinutes);
+ const routineServed=Math.min(w.routine,routineCapacity,Math.floor((capacity-urgentServed*p.urgentMinutes)/p.routineMinutes));
  return {name:p.mode==='daily'?'Whole day':names[i],doctors:d,doctorIds:[],reserveIds:[],routine:w.routine,urgent:w.urgent,urgentServed,routineServed,urgentShortfall:w.urgent-urgentServed,routineShortfall:w.routine-routineServed,capacity,workload:w.routine*p.routineMinutes+w.urgent*p.urgentMinutes,unusedCapacity:capacity-urgentServed*p.urgentMinutes-routineServed*p.routineMinutes};
 }
 function summary(p:TimeInput,rows:Row[]):Plan{
@@ -122,5 +127,7 @@ export function optimizeTime(raw:unknown){
  const reallocation=eventResult(p,recommended);
  if(reallocation?.reserveDeficit)warnings.push('Reserve coverage has fallen below its minimum in the revised window; review and restore before approval.');
  if(reallocation?.after.urgentShortfall)warnings.push('The revised window still has unmet urgent outpatient demand.');
- return {inputs,recommended,options:base.options,stress:[stress('Demand +30%',{...p,windows:p.windows.map(w=>({...w,routine:Math.ceil(w.routine*1.3),urgent:Math.ceil(w.urgent*1.3)}))}),stress('Priority demand +50%',{...p,windows:p.windows.map(w=>({...w,urgent:Math.ceil(w.urgent*1.5)}))}),stress(p.qualifiedDoctors>p.reserveDoctors?'One active qualified doctor unavailable':'No active qualified doctor available',absence)],reserveDeficitOnAbsence:0,reserveFeasible:base.reserveFeasible,reallocation,warnings,modelId:'optimization.priority-outpatient',modelVersion:'2.0.0',workloadUnit:'minutes',synthetic:true,persisted:false};
+ const reviewUrgentShortfall=reallocation?recommended.assignments.reduce((n,r,i)=>n+(i===reallocation.event.windowIndex?reallocation.after.urgentShortfall:r.urgentShortfall),0):recommended.urgentShortfall;
+ const approvalBlocked=!base.reserveFeasible||reviewUrgentShortfall>0||(reallocation?.reserveDeficit??0)>0;
+ return {inputs,recommended,approvalBlocked,reviewUrgentShortfall,options:base.options,stress:[stress('Demand +30%',{...p,windows:p.windows.map(w=>({...w,routine:Math.ceil(w.routine*1.3),urgent:Math.ceil(w.urgent*1.3)}))}),stress('Priority demand +50%',{...p,windows:p.windows.map(w=>({...w,urgent:Math.ceil(w.urgent*1.5)}))}),stress(p.qualifiedDoctors>p.reserveDoctors?'One active qualified doctor unavailable':'No active qualified doctor available',absence)],reserveDeficitOnAbsence:0,reserveFeasible:base.reserveFeasible,reallocation,warnings,modelId:'optimization.priority-outpatient',modelVersion:'2.0.0',workloadUnit:'minutes',synthetic:true,persisted:false};
 }
