@@ -1,6 +1,6 @@
-# Vinmec DSS · Academic Decision Support Prototype
+# Viet Duc DSS · Academic Decision Support Prototype
 
-A public, interactive **academic demonstration** of outpatient demand forecasting and capacity planning, using **synthetic data only**. This project is not affiliated with Vinmec and must not be used for clinical or operational decisions.
+A public, interactive **academic demonstration** of outpatient demand forecasting and capacity planning, using **synthetic data only**. This project is not affiliated with Viet Duc and must not be used for clinical or operational decisions.
 
 ## Deployment architecture
 
@@ -18,7 +18,7 @@ Protected staff roles can save scenarios and decisions. Only a **MANAGER** can f
 ## Project structure
 
 ```text
-VinmecDSS/
+Viet DucDSS/
 ├── frontend/                  React + Vite: UI, analytics, AI workspace
 │   ├── src/
 │   ├── package.json
@@ -61,7 +61,7 @@ npm run dev:api
 npm run dev:web
 ```
 
-Open http://localhost:5173. The local-only demo password defaults to `VinmecDemo2026!` if `DEMO_PASSWORD` is unset in the local environment. The public visitor experience does **not** require login.
+Open http://localhost:5173. The local-only demo password defaults to `Viet DucDemo2026!` if `DEMO_PASSWORD` is unset in the local environment. The public visitor experience does **not** require login.
 
 ## Validate
 
@@ -76,7 +76,11 @@ GitHub Actions runs these checks automatically. A clean build does not by itself
 
 The read-only \`GET /api/public/model-catalog\` endpoint returns the implemented forecasting, validation, scenario, capacity planning and AI-advisory models with their limitations. The separate Capacity Planning Lab uses exhaustive enumeration for one constrained staffing variable; it does not replace the existing manager-approved three-option scenario workflow. See [DSS architecture](docs/DSS_ARCHITECTURE.md) and [Capacity Planning Lab](docs/CAPACITY_LAB.md).
 
-## Core algorithm
+## Priority-aware planning (Viet Duc branch)
+
+The default Resource Planning page runs a new deterministic, server-side model: staff-confirmed urgent outpatient visits consume weighted workload units before routine demand; rooms, eligible staff, protected reserves and per-window limits constrain allocation. Each shift assigns a synthetic doctor at most once per day. Specialty is a simulated, manually specified pool, not a verified roster. Stress cases reoptimize demand +30%, urgent demand +50%, and loss of one eligible doctor. Saved PRIORITY studies are recomputed on the server and reviewed by a manager. Use a separate Neon database for this branch; never connect it to the original Vinmec database.
+
+## Legacy forecasting and scenario algorithm
 
 1. Forecast future visits using mean of up to four matching historical weekdays; fallback to trailing seven days.
 2. Adjust a scenario: `demand = round(baseline × (1 + growth% / 100))`.
@@ -93,6 +97,6 @@ Illustrative scenario: 200 baseline visits +30% = 260 demand; eight doctors prov
 - Public What-if analyses are **non-persistent**; staff-only saved results are stored in Neon.
 - Server-side AI is advisory and limited by `AI_MAX_CALLS` as an application-level safeguard. Set a real billing limit in your OpenAI account; the safeguard is **not** a spending guarantee.
 - Role-based authorization is prototype-grade and not suitable for processing real healthcare data; see [`ARCHITECTURE.md`](ARCHITECTURE.md).
-- Do **not** confuse the 14-week hypothetical Vinmec implementation plan in the academic report with the software development and deployment steps here.
+- Do **not** confuse the 14-week hypothetical Viet Duc implementation plan in the academic report with the software development and deployment steps here.
 
 **Deploy instructions:** [`docs/DEPLOY_RENDER_NEON.md`](docs/DEPLOY_RENDER_NEON.md)

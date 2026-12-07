@@ -4,7 +4,7 @@ import {hash} from 'bcryptjs';
 const db=new PrismaClient();
 // ONLY synthetic and anonymous aggregates. Absolutely no real patient data.
 async function main(){
-  const dep=await db.department.upsert({where:{name:'Outpatient Operations — Simulated Vinmec Times City'},update:{},create:{name:'Outpatient Operations — Simulated Vinmec Times City',activeDoctors:8,availableDoctors:10,rooms:10,visitsPerDoctor:30,extraDoctorCost:900000}});
+  const dep=await db.department.upsert({where:{name:'Outpatient Operations — Simulated Viet Duc Hospital'},update:{},create:{name:'Outpatient Operations — Simulated Viet Duc Hospital',activeDoctors:8,availableDoctors:10,rooms:10,visitsPerDoctor:30,extraDoctorCost:900000}});
   const users:[string,string,Role][]=[
     ['manager@demo.local','Hospital Manager','MANAGER'],
     ['coordinator@demo.local','Operations Coordinator','COORDINATOR'],
@@ -12,7 +12,7 @@ async function main(){
     ['admin@demo.local','System Administrator','ADMIN']
   ];
   // Production never creates publicly documented login credentials.
-  const password=process.env.DEMO_PASSWORD?.trim() || (process.env.NODE_ENV==='production' ? '' : 'VinmecDemo2026!');
+  const password=process.env.DEMO_PASSWORD?.trim() || (process.env.NODE_ENV==='production' ? '' : 'VietDucDemo2026!');
   if (password) {
     if (password.length < 16) throw new Error('DEMO_PASSWORD must have at least 16 characters');
     const passwordHash=await hash(password,10);

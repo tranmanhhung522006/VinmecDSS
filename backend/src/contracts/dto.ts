@@ -52,7 +52,7 @@ export class ShiftAllocationDto {
 
 export class SaveStudyDto {
   @IsString() @MaxLength(100) name!:string;
-  @IsIn(['CAPACITY','SHIFT']) kind!:'CAPACITY'|'SHIFT';
+  @IsIn(['CAPACITY','SHIFT','PRIORITY']) kind!:'CAPACITY'|'SHIFT'|'PRIORITY';
   @IsObject() input!:Record<string,unknown>;
 }
 export class ReviewStudyDto {

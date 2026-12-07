@@ -3,6 +3,7 @@ import {Database} from '../../infrastructure/database';
 import {ForecastDto,ScenarioDto,CapacityLabDto,ShiftAllocationDto} from '../../contracts/dto';
 import {parseDate} from '../../shared/request-context';
 import {compareAlternatives,computeDemand,forecastByWeekdayWithEvidence} from '../../dss.engine';
+import {optimizePriority} from '../../priority.engine';
 import {optimizeCapacity} from '../../planning.engine';
 import {optimizeShiftAllocation} from '../../shift.engine';
 import {analyzeDecisionRobustness} from '../../robustness.engine';
@@ -15,6 +16,7 @@ import {listVisitHistory} from '../visits/visit-history.service';
 export class PublicController {
   constructor(private db: Database) {}
   private async department(){const d=await this.db.department.findFirst();if(!d)throw new ServiceUnavailableException('Database not initialized');return d;}
+  @Post('priority-plan') priorityPlan(@Body() input:unknown){try{return optimizePriority(input);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid planning input');}}
   @Get('model-catalog') modelCatalog(){return getModelCatalog();}
   @Get('visit-history') visitHistory(){return listVisitHistory(this.db);}
   @Get('summary') async summary(){
@@ -26,7 +28,7 @@ export class PublicController {
     const latestRecordedVisits=daily.at(-1)?.visits??0;
     return {department:{name:d.name,activeDoctors:d.activeDoctors,availableDoctors:d.availableDoctors,rooms:d.rooms,visitsPerDoctor:d.visitsPerDoctor,extraDoctorCost:d.extraDoctorCost},latestRecordedVisits,
       capacity:d.activeDoctors*d.visitsPerDoctor,utilizationPercent:Math.round(latestRecordedVisits/(d.activeDoctors*d.visitsPerDoctor)*1000)/10,daily,
-      disclaimer:'Synthetic demonstration data. Not actual Vinmec operations.'};
+      disclaimer:'Synthetic demonstration data. Not actual Viet Duc operations.'};
   }
   @Get('forecast-quality') async forecastQuality(){
     const d=await this.department();

@@ -1,9 +1,8 @@
 import {useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
+import PriorityPlanning from './components/PriorityPlanning';
 import StaffLogin from './components/StaffLogin';
-import CapacityPlanningLab from './components/CapacityPlanningLab';
 import ForecastComparisonPanel from './components/ForecastComparisonPanel';
 import HistoricalVisitsPanel from './components/HistoricalVisitsPanel';
-import ShiftAllocationLab from './components/ShiftAllocationLab';
 import StudiesInbox from './components/StudiesInbox';
 import ModelCatalog from './components/ModelCatalog';
 import WorkflowGuide from './components/WorkflowGuide';
@@ -50,7 +49,7 @@ function Pill({children,kind='neutral'}:{children:ReactNode,kind?:'neutral'|'goo
 export default function App(){
   const visitor={token:'',user:{name:'Public Visitor',email:'',role:'VIEWER' as Role}};
   const [session,setSession]=useState<{token:string;user:User}>(()=>loadSession()||visitor);
-  const [showLogin,setShowLogin]=useState(()=>!loadSession());
+  const [showLogin,setShowLogin]=useState(false);
   const [sidebarOpen,setSidebarOpen]=useState(false);
   useEffect(()=>{
     if(!sidebarOpen)return;
@@ -245,9 +244,9 @@ export default function App(){
   function downloadReport(){if(!selected)return;doAction(async expected=>{const r=isPreview?selected:await request<object>('/reports/'+selected.id,'GET',undefined,token);if(expected!==revision.current)return;const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`dss-report-${selected.id.slice(0,8)}.json`;a.click();URL.revokeObjectURL(url);setReportOpen(true)});}
   if(showLogin)return <StaffLogin onLogin={login} onBack={publicPreview}/>;
   const nav:[Tab,string,ReactNode][]=[
-    ['overview','Operations Overview',<BarChart3 size={18}/>],
-    ['scenario','Forecast & Simulation',<GitBranch size={18}/>],
-    ['capacity','Capacity Planning Lab',<SlidersHorizontal size={18}/>],
+    ['overview','Dashboard',<BarChart3 size={18}/>],
+    ['scenario','Demand Forecasting',<GitBranch size={18}/>],
+    ['capacity','Resource Planning',<SlidersHorizontal size={18}/>],
     ['shifts','Shift Allocation',<CalendarClock size={18}/>],
     ['ai','AI Advisor',<BrainCircuit size={18}/>],
     ...(!isVisitor?[
@@ -261,7 +260,7 @@ export default function App(){
   return <div className="app-shell v05">
     {sidebarOpen&&<button type="button" className="sidebar-backdrop" aria-label="Close menu" onClick={()=>setSidebarOpen(false)}/>}
     <aside id="dss-sidebar" className={'sidebar '+(sidebarOpen?'sidebar-open':'')}>
-      <div className="brand vinmec-brand"><img src="/vinmec-logo.png" alt="Vinmec"/><span><strong>Decision Support System</strong><small>Academic prototype</small></span></div>
+      <div className="brand vinmec-brand"><img src="/vietduc-logo.svg" alt="Viet Duc"/><span><strong>VIET DUC DSS</strong><small>Resource planning</small></span></div>
       <div className="side-label">{session.user.role==='DEMO'?'DEMO WORKSPACE':isVisitor?'PUBLIC ACCESS':session.user.name.toUpperCase()}</div>
       <nav aria-label="Modules">{visibleNav.map(([k,label,icon])=>
         <button key={k} className={'nav-item '+(tab===k?'active':'')} aria-current={tab===k?'page':undefined} onClick={()=>navigate(k)} type="button">{icon}<span>{label}</span></button>
@@ -279,7 +278,7 @@ export default function App(){
         <div className="top-actions"><span className="dss-tag blue">Synthetic data</span><button type="button" className="top-account" onClick={switchAccount}><LogOut size={15}/>{isVisitor?'Sign in':'Switch account'}</button><button type="button" className="mobile-menu" onClick={()=>setSidebarOpen(o=>!o)} aria-label={sidebarOpen?'Close menu':'Open menu'} aria-expanded={sidebarOpen} aria-controls="dss-sidebar">☰</button></div>
       </header>
       <main className="main" key={tab}><div className="page-head"><div>
-        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Forecast & Resource Simulation':tab==='capacity'?'Capacity Planning Lab':tab==='shifts'?'Shift Allocation':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
+        <h1>{tab==='overview'?'Outpatient Operations':tab==='scenario'?'Forecast & Resource Simulation':tab==='capacity'?'Resource Planning':tab==='shifts'?'Shift Allocation':tab==='studies'?'Analysis & Review':tab==='history'?'Decision Records':tab==='ai'?'AI Advisor':tab==='data'?'Visit History':'Methods & Models'}</h1>
         </div><Pill kind="info">{isVisitor?'PREVIEW':session.user.role}</Pill></div>
   {error&&<div className="alert error"><AlertCircle size={17}/>{error}<button onClick={()=>setError('')} className="close-alert">×</button></div>}{notice&&<div className="alert success"><CheckCircle2 size={17}/>{notice}<button onClick={()=>setNotice('')} className="close-alert">×</button></div>}
   {session.user.role!=='ADMIN'&&tab==='overview'&&<WorkflowGuide role={session.user.role} current={tab} hasScenario={!!selected&&!resultStale} hasDecision={!!selected?.decision&&!resultStale} onNavigate={navigate}/>}
@@ -288,8 +287,8 @@ export default function App(){
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
-  {tab==='capacity'&&<CapacityPlanningLab department={summary?.department??null} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
-  {tab==='shifts'&&<ShiftAllocationLab token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='capacity'&&<PriorityPlanning forecast={forecast?.predictedVisits} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/> }
+  {tab==='shifts'&&<PriorityPlanning key="shift" initialMode="shift" token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
   {tab==='ai'&&<AiWorkspace
     scenarios={scenarios} selected={!isVisitor&&isPreview?null:selected} messages={aiMessages} status={aiStatus}
@@ -343,6 +342,6 @@ export default function App(){
   {tab==='history'&&<div className="card panel"><div className="panel-head history-heading"><div><h2>Saved Scenarios</h2><p className="muted">Select a scenario to review results.</p></div><button className="secondary" type="button" onClick={exportHistoryCsv} disabled={!filteredScenarios.length}><Download size={15}/> Export CSV</button></div>
   <div className="history-toolbar"><label className="history-search"><Search size={16}/><input aria-label="Search scenarios" value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Search name, date or author…" /></label><label className="history-filter"><Filter size={16}/><select aria-label="Filter decision status" value={historyStatus} onChange={e=>setHistoryStatus(e.target.value)}><option value="ALL">All</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></label><span className="history-count">{filteredScenarios.length} / {scenarios.length} scenarios</span></div>
   {filteredScenarios.length?<div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Planning date</th><th>Demand</th><th>Author</th><th>Decision</th></tr></thead><tbody>{filteredScenarios.map(s=><tr className="click-row" onClick={()=>selectScenario(s)} key={s.id}><td><strong>{s.title}</strong><span className="subcell">{s.id.slice(0,8)}</span></td><td>{s.targetDay.slice(0,10)}</td><td>{s.demand}</td><td>{s.author?.name||'—'}</td><td><Pill kind={s.decision?.action==='APPROVED'?'good':s.decision?.action==='REJECTED'?'bad':'neutral'}>{s.decision?.action||'PENDING'}</Pill></td></tr>)}</tbody></table></div>:<div className="empty">{scenarios.length?'No matching scenarios.':'No saved scenarios.'}</div>}</div>}
-  {tab==='methodology'&&<><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Scope and methodology</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Vinmec infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Vinmec pilot.</p></div></div></article></div></details></>}
-  </main><footer>INS3070 · Independent academic prototype · Not an official Vinmec system</footer></div></div>
+  {tab==='methodology'&&<><ForecastQualityCard quality={forecastQuality}/><ForecastComparisonPanel/><ModelCatalog/><details className="card panel method"><summary>Scope and methodology</summary><div className="methods-grid"><article className="card panel"><h2>01. Scope</h2><p>This prototype addresses outpatient demand and staffing capacity only. It does not replace HIS or EMR, prescribe treatment, or connect to any Viet Duc infrastructure.</p><h2>02. Forecasting baseline</h2><p>Demand forecast uses the mean of the previous four matching weekdays; if insufficient observations exist, it uses the most recent seven recorded days. Historical data are synthetic and seeded reproducibly.</p><h2>03. What-if analysis</h2><p>Demand = rounded baseline × (1 + growth rate). Capacity = doctors × assumed daily visits per doctor. Gap = max(0, demand − capacity). Eligibility requires available doctors and room capacity.</p><h2>04. Ranking</h2><p>Eligible alternatives covering demand outrank alternatives with capacity shortages. Within each group, score penalizes shortfall, extra staff and unused capacity. The score is illustrative, not a validated hospital optimization model.</p></article><article className="card panel"><h2>Data governance and limitations</h2><div className="policy"><ShieldCheck size={19}/><div><strong>Synthetic records only</strong><p>No patient identifier, real schedule or clinical record is stored.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Human-in-the-loop</strong><p>Only the Manager can approve or reject an alternative. Admin cannot approve decisions.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>AI is advisory</strong><p>OpenAI receives aggregated scenario facts, not individual medical records. Its responses do not replace numerical calculations.</p></div></div><div className="policy"><ShieldCheck size={19}/><div><strong>Academic context</strong><p>Architecture, assumptions, costs and outcomes are hypothetical. This is not an official product or an actual Viet Duc pilot.</p></div></div></article></div></details></>}
+  </main><footer>INS3070 · Independent academic prototype · Not an official Viet Duc system</footer></div></div>
 }

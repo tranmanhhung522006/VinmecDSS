@@ -21,6 +21,7 @@ enum DecisionAction {
 enum StudyKind {
   CAPACITY
   SHIFT
+  PRIORITY
 }
 enum InsightSource {
   OPENAI

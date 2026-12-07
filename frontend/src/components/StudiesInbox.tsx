@@ -2,9 +2,9 @@ import {useEffect,useState} from 'react';
 import {CheckCircle2,ClipboardCheck,RefreshCw,ShieldAlert,XCircle} from 'lucide-react';
 import {request} from '../lib/api';
 
-type Recommendation={doctors?:number;totalDoctorSlots?:number;planningShortfall?:number;plannedShortfall?:number;addedCostVnd?:number};
+type Recommendation={urgentShortfall?:number;routineShortfall?:number;doctors?:number;totalDoctorSlots?:number;planningShortfall?:number;plannedShortfall?:number;addedCostVnd?:number};
 type Study={
-  id:string;kind:'CAPACITY'|'SHIFT';name:string;modelId:string;modelVersion:string;
+  id:string;kind:'CAPACITY'|'SHIFT'|'PRIORITY';name:string;modelId:string;modelVersion:string;
   createdAt:string;author:{name:string;role:string};
   outputSnapshot:{recommended?:Recommendation};
   review:{action:'APPROVED'|'REJECTED';rationale:string;createdAt:string;actor:{name:string}}|null;
@@ -46,13 +46,13 @@ export default function StudiesInbox({token,role}:{token:string;role:string}){
           const output=study.outputSnapshot?.recommended;
           const pending=!study.review;
           return <article key={study.id} className="study-item">
-            <div className="study-item-head"><div><div className="micro">{study.kind==='CAPACITY'?'CAPACITY PLANNING':'SHIFT ALLOCATION'} · v{study.modelVersion}</div><h3>{study.name}</h3>
+            <div className="study-item-head"><div><div className="micro">{study.kind==='PRIORITY'?'PRIORITY PLANNING':study.kind==='CAPACITY'?'CAPACITY PLANNING':'SHIFT ALLOCATION'} · v{study.modelVersion}</div><h3>{study.name}</h3>
               <p className="muted">Created by {study.author.name} · {new Date(study.createdAt).toLocaleString('en-GB')}</p></div>
               <span className={'pill '+(pending?'neutral':study.review?.action==='APPROVED'?'good':'bad')}>{pending?'PENDING':study.review?.action==='APPROVED'?'APPROVED':'REJECTED'}</span>
             </div>
-            <div className="study-summary"><span>Recommended allocation: <strong>{output?.doctors??output?.totalDoctorSlots??'—'} {study.kind==='CAPACITY'?'doctors':'doctor-slots'}</strong></span>
+            <div className="study-summary"><span>Recommended allocation: <strong>{output?.doctors??output?.totalDoctorSlots??'—'} {study.kind==='SHIFT'?'doctor-slots':'doctors'}</strong></span>
               <span>Planned shortfall: <strong>{fmt(output?.planningShortfall??output?.plannedShortfall??0)} visits</strong></span>
-              <span>Added cost: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
+              {study.kind==='PRIORITY'&&<span>Priority visits unmet: <strong>{fmt(output?.urgentShortfall??0)}</strong></span>}<span>Added cost: <strong>{fmt(output?.addedCostVnd??0)} ₫</strong></span></div>
             {study.review?<p className="study-review-note">{study.review.action==='APPROVED'?<CheckCircle2 size={15}/>:<XCircle size={15}/>} {study.review.actor.name}: {study.review.rationale}</p>:
               ['MANAGER','DEMO'].includes(role)?<div className="study-review-form">
                 {active===study.id?<><label className="field">Decision rationale<textarea rows={2} maxLength={500} minLength={10} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>

@@ -6,6 +6,7 @@ import {JwtGuard} from '../../security/jwt.guard';
 import {managerOnly,userFrom} from '../../shared/request-context';
 import {CapacityLabDto,ShiftAllocationDto,SaveStudyDto,ReviewStudyDto} from '../../contracts/dto';
 import {computeDemand} from '../../dss.engine';
+import {optimizePriority,type PriorityInput} from '../../priority.engine';
 import {optimizeCapacity} from '../../planning.engine';
 import {analyzeDecisionRobustness} from '../../robustness.engine';
 import {optimizeShiftAllocation} from '../../shift.engine';
@@ -38,7 +39,7 @@ export class StudyController {
     if(!body.name.trim())throw new BadRequestException('Analysis name is required');
     let output:unknown;
     let modelId:string;
-    let snapshot:CapacityLabDto|ShiftAllocationDto;
+    let snapshot:CapacityLabDto|ShiftAllocationDto|PriorityInput;
     if(body.kind==='CAPACITY'){
       const input=validated(CapacityLabDto,body.input);
       const d=await this.department();
@@ -62,6 +63,8 @@ export class StudyController {
       catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid shift assumptions');}
       modelId='optimization.shift-slot-enumeration';
       snapshot=input;
+    }else if(body.kind==='PRIORITY'){
+      try{const result=optimizePriority(body.input);snapshot=result.inputs;output={...result,persisted:true};modelId=result.modelId;}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid priority assumptions');}
     }else throw new BadRequestException('Unknown study type');
     const record=await this.db.decisionStudy.create({
       data:{

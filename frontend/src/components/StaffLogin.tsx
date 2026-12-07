@@ -24,7 +24,7 @@ export default function StaffLogin({onLogin,onBack}:Props){
   function choose(role:StaffRole){if(status)void signIn('/auth/demo-login',{role},role);}
   function submit(e:FormEvent){e.preventDefault();void signIn('/auth/login',{email:email.trim().toLowerCase(),password},'staff');}
   return <main className="login-layout role-login">
-    <div className="login-left"><div className="login-identity"><div className="login-logo"><img src="/vinmec-logo.png" alt="Vinmec"/></div><div className="login-hero"><div className="eyebrow light">INS3070 · DECISION SUPPORT SYSTEM</div><h1>Outpatient Operations</h1><p>Demand Forecasting &amp; Resource Planning</p></div></div><div className="login-footnote">Independent academic prototype · Not an official Vinmec system</div></div>
+    <div className="login-left"><div className="login-identity"><div className="login-logo"><img src="/vietduc-logo.svg" alt="Viet Duc"/></div><div className="login-hero"><div className="eyebrow light">INS3070 · DECISION SUPPORT SYSTEM</div><h1>Outpatient Operations</h1><p>Demand Forecasting &amp; Resource Planning</p></div></div><div className="login-footnote">Independent academic prototype · Not an official Viet Duc system</div></div>
     <div className="login-right"><section className="login-box role-picker">
       <div className="role-picker-brand"><span>Decision Support System</span></div>
       <h2>Select a role</h2>
