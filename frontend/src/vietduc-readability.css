@@ -96,3 +96,13 @@ body{font-size:16px;line-height:1.55}
 
 /* Remaining-window reallocation */
 .v05 .vd-event{margin-top:22px;border-top:1px solid #d5e0d3;padding-top:14px}.v05 .vd-event-form{margin-top:15px;padding:16px;background:#f5f8f3;border:1px solid #d5e0d3;border-radius:8px}.v05 .vd-event-form fieldset{border:0;margin:0;padding:0;min-width:0}.v05 .vd-event-form p,.v05 .vd-event-result p,.v05 .vd-review-event p{font-size:14px;line-height:1.6}.v05 .vd-event-result,.v05 .vd-review-event{margin-top:15px;border:1px solid #d5e0d3;border-left:4px solid #367a4c;padding:14px;border-radius:8px;background:#fff}.v05 .vd-confirm{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5;margin:12px 0}.v05 .vd-confirm input{flex-shrink:0;margin-top:4px}
+
+/* Compact bilingual switch, shared by login and workspace. */
+.vd-language-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid #c8d9ca;border-radius:7px;background:#f2f7f1;flex:0 0 auto}
+.vd-language-switch button{min-width:34px;min-height:30px;padding:4px 8px;border:0;border-radius:4px;background:transparent;color:#31573e;font-size:12px;font-weight:700;line-height:1.2}
+.vd-language-switch button[aria-pressed="true"]{background:#2e7046;color:#fff}
+.vd-language-switch button:focus-visible{outline:2px solid #72a573;outline-offset:2px}
+.vd-login-language{display:flex;justify-content:flex-end;margin-bottom:12px}
+.v05 .top-actions{gap:9px;flex-shrink:0}.v05 .topbar .breadcrumb{min-width:0;overflow:hidden}.v05 .breadcrumb strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:850px){.v05 .top-actions .dss-tag{display:none}}
+@media(max-width:520px){.v05 .topbar{gap:8px;padding:0 10px}.v05 .top-actions{gap:5px}.v05 .top-account{max-width:110px;white-space:normal;line-height:1.2}.vd-language-switch button{min-width:30px;padding:4px 6px}.v05 .breadcrumb strong{display:none}}
