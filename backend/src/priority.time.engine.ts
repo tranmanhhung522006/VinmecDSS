@@ -131,3 +131,58 @@ export function optimizeTime(raw:unknown){
  const approvalBlocked=!base.reserveFeasible||reviewUrgentShortfall>0||(reallocation?.reserveDeficit??0)>0;
  return {inputs,recommended,approvalBlocked,reviewUrgentShortfall,options:base.options,stress:[stress('Demand +30%',{...p,windows:p.windows.map(w=>({...w,routine:Math.ceil(w.routine*1.3),urgent:Math.ceil(w.urgent*1.3)}))}),stress('Priority demand +50%',{...p,windows:p.windows.map(w=>({...w,urgent:Math.ceil(w.urgent*1.5)}))}),stress(p.qualifiedDoctors>p.reserveDoctors?'One active qualified doctor unavailable':'No active qualified doctor available',absence)],reserveDeficitOnAbsence:0,reserveFeasible:base.reserveFeasible,reallocation,warnings,modelId:'optimization.priority-outpatient',modelVersion:'2.0.0',workloadUnit:'minutes',synthetic:true,persisted:false};
 }
+
+// Read-only what-if analysis. Keep the original recommendation and roster unchanged.
+const analysisLevels=[-20,-10,0,10,20];
+function changeAssumptions(p:TimeInput,demand:number,productivity:number,windowIndex=-1):TimeInput{
+ const factor=1+productivity/100;
+ const routineMinutes=Math.ceil(p.routineMinutes/factor),urgentMinutes=Math.ceil(p.urgentMinutes/factor);
+ return {...p,event:undefined,routineMinutes,urgentMinutes,urgentMultiplier:urgentMinutes/routineMinutes,
+  windows:p.windows.map((w,i)=>windowIndex===-1||i===windowIndex?{...w,routine:Math.round(w.routine*(1+demand/100)),urgent:Math.round(w.urgent*(1+demand/100))}:w)};
+}
+function fixedPlan(p:TimeInput,plan:Plan){
+ const active=eligible(p,false),reserve=eligible(p,true);
+ const rows=plan.assignments.map((r,i)=>{
+  const w=p.windows[i],ids=r.doctorIds.filter(s=>active[Number(s.slice(1))-p.reserveDoctors-1]?.includes(i)).slice(0,Math.min(w.maxDoctors,p.mode==='daily'?w.rooms*2:w.rooms));
+  const reserveIds=r.reserveIds.filter(s=>reserve[Number(s.slice(1))-1]?.includes(i));
+  return {...row(p,w,i,ids.length,p.mode==='daily'?480:240),doctorIds:ids,reserveIds};
+ });
+ return {plan:summary(p,rows),reserveFeasible:rows.every((r,i)=>r.reserveIds.length>=p.windows[i].reserveRequired)};
+}
+function analysisSummary(plan:Plan,reserveFeasible:boolean){
+ return {doctors:plan.doctors,doctorSlots:plan.doctorSlots,urgentShortfall:plan.urgentShortfall,routineShortfall:plan.routineShortfall,plannedShortfall:plan.plannedShortfall,addedCostVnd:plan.addedCostVnd,reserveFeasible,assignments:plan.assignments.map(a=>({name:a.name,doctors:a.doctors,urgentShortfall:a.urgentShortfall,routineShortfall:a.routineShortfall}))};
+}
+export function analyzePriority(raw:unknown){
+ const x=obj(raw),p=parseTimeInput(x.input);
+ if(p.event)throw Error('Run what-if analysis on the original plan, not a remaining-window revision');
+ const base=solve(p),original=analysisSummary(base.recommended,base.reserveFeasible);
+ if(x.action==='what-if'){
+  const demand=int(x.demandDelta,'Demand change',-50,100),productivity=int(x.productivityDelta,'Productivity change',-20,20),cost=int(x.costDelta,'Cost change',-50,100);
+  const windowIndex=int(x.windowIndex,'Window',-1,p.windows.length-1);
+  const doctors=int(x.availableDoctors,'Available doctors',p.reserveDoctors,100);
+  // Preserve any explicit qualification gap; never include a reserve in the active pool.
+  const qualified=Math.max(p.reserveDoctors,Math.min(doctors,doctors-(p.availableDoctors-p.qualifiedDoctors)));
+  const unavailableDelta=int(x.unavailableDelta,'Additional unavailable doctors',-100,100);
+  const q=changeAssumptions(p,demand,productivity,windowIndex);
+  const next:TimeInput={...q,availableDoctors:doctors,qualifiedDoctors:qualified,extraDoctorCost:Math.round(p.extraDoctorCost*(1+cost/100)),
+   windows:q.windows.map((w,i)=>{const existing=Math.min(w.unavailableDoctors,qualified-p.reserveDoctors);const unavailable=windowIndex===-1||i===windowIndex?existing+unavailableDelta:existing;return {...w,unavailableDoctors:int(unavailable,'Unavailable doctors in window '+(i+1),0,qualified-p.reserveDoctors)};})};
+  const fixed=fixedPlan(next,base.recommended),replanned=solve(next);
+  return {action:'what-if' as const,original,fixed:analysisSummary(fixed.plan,fixed.reserveFeasible),replanned:analysisSummary(replanned.recommended,replanned.reserveFeasible),demand:next.windows.reduce((n,w)=>n+w.routine+w.urgent,0),routineMinutes:next.routineMinutes,urgentMinutes:next.urgentMinutes,availableDoctors:doctors,synthetic:true};
+ }
+ if(x.action!=='robustness')throw Error('Select an analysis');
+ // Two fixed rosters evaluated against the same 25 scenarios. The candidate is optimized
+ // for the adverse corner, not claimed to be a globally optimal robust solution.
+ const adverse=solve(changeAssumptions(p,20,-20)),candidate=adverse.recommended;
+ const cases=analysisLevels.flatMap(demandDelta=>analysisLevels.map(productivityDelta=>{
+  const next=changeAssumptions(p,demandDelta,productivityDelta);
+  const fixed=fixedPlan(next,base.recommended),alternative=fixedPlan(next,candidate);
+  return {demandDelta,productivityDelta,baseline:analysisSummary(fixed.plan,fixed.reserveFeasible),candidate:analysisSummary(alternative.plan,alternative.reserveFeasible)};
+ }));
+ const score=(key:'baseline'|'candidate')=>({coveredCases:cases.filter(c=>c[key].plannedShortfall===0&&c[key].reserveFeasible).length,worstShortfall:Math.max(...cases.map(c=>c[key].plannedShortfall)),worstUrgentShortfall:Math.max(...cases.map(c=>c[key].urgentShortfall))});
+ const sensitivity=analysisLevels.map(demandDelta=>{
+  const next=changeAssumptions(p,demandDelta,0),fixed=fixedPlan(next,base.recommended),replanned=demandDelta===0?base:solve(next);
+  return {demandDelta,demand:next.windows.reduce((n,w)=>n+w.routine+w.urgent,0),fixed:analysisSummary(fixed.plan,fixed.reserveFeasible),replanned:analysisSummary(replanned.recommended,replanned.reserveFeasible)};
+ });
+ const candidateAtBaseline=fixedPlan(p,candidate);
+ return {action:'robustness' as const,original,candidate:analysisSummary(candidateAtBaseline.plan,candidateAtBaseline.reserveFeasible),baselineScore:score('baseline'),candidateScore:score('candidate'),cases,sensitivity,synthetic:true};
+}

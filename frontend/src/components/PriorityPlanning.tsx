@@ -1,10 +1,11 @@
 import {tr} from '../lib/i18n';
+import PriorityWhatIf from './PriorityWhatIf';
 import {useEffect,useState} from 'react';
 import {request} from '../lib/api';
 import {AlertTriangle,ArrowRight,Calculator,ShieldCheck,RefreshCw} from 'lucide-react';
 type WindowInput={routine:number;urgent:number;maxDoctors:number;rooms:number;unavailableDoctors:number;reserveUnavailable:number;reserveRequired:number};
 type ChangeEvent={windowIndex:number;remainingMinutes:number;routineRemaining:number;urgentRemaining:number;divertedDoctors:number;reserveDiverted:number;additionalDoctors:number;reason:'emergency_diversion'|'staff_absence'|'demand_change'};
-type Input={timeModel:true;routineMinutes:number;urgentMinutes:number;targetDate?:string;event?:ChangeEvent;specialty:string;mode:'daily'|'shift';availableDoctors:number;qualifiedDoctors:number;reserveDoctors:number;currentDoctors:number;rooms:number;utilization:number;urgentMultiplier:number;extraDoctorCost:number;windows:WindowInput[]};
+export type Input={timeModel:true;routineMinutes:number;urgentMinutes:number;targetDate?:string;event?:ChangeEvent;specialty:string;mode:'daily'|'shift';availableDoctors:number;qualifiedDoctors:number;reserveDoctors:number;currentDoctors:number;rooms:number;utilization:number;urgentMultiplier:number;extraDoctorCost:number;windows:WindowInput[]};
 type Allocation={name:string;doctors:number;doctorIds:string[];reserveIds:string[];routine:number;urgent:number;urgentServed:number;routineServed:number;urgentShortfall:number;routineShortfall:number;capacity:number;workload:number};
 type Plan={assignments:Allocation[];doctorSlots:number;staffMinutes:number;doctors:number;urgentShortfall:number;routineShortfall:number;plannedShortfall:number;addedCostVnd:number;capacity:number;workload:number};
 type Reallocation={event:ChangeEvent;before:Allocation;afterDiversion:Allocation;after:Allocation;reserveDeficit:number;divertedDoctorIds:string[];divertedReserveIds:string[];maxExtra:number;additionalCostEstimate:number};
@@ -89,6 +90,7 @@ export default function PriorityPlanning({token,onSaved,forecast,mode,draft,onDr
     </>}
    </section>
   </div>
+  {result&&<PriorityWhatIf input={result.inputs}/>}
   <p className="vd-boundary"><ShieldCheck size={15}/> {tr("Synthetic aggregate data only. Urgency must be confirmed by clinical staff; emergency care is outside this prototype.")}</p>
  </div>;
 }
