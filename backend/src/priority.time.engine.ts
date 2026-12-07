@@ -16,7 +16,7 @@ export function parseTimeInput(raw:unknown):TimeInput{
  const rooms=int(x.rooms,'Rooms',0,100),utilization=int(x.utilization,'Utilization',50,100),routineMinutes=int(x.routineMinutes,'Routine minutes',1,240),urgentMinutes=int(x.urgentMinutes,'Urgent minutes',routineMinutes,240);
  const currentDoctors=int(x.currentDoctors,'Reference doctors',0,100),extraDoctorCost=int(x.extraDoctorCost,'Additional doctor-day cost',0,100000000);
  if(!Array.isArray(x.windows)||x.windows.length!==(mode==='daily'?1:3))throw Error('Invalid number of planning windows');
- const windows=x.windows.map((v,i)=>{const w=obj(v);return {routine:int(w.routine,'Routine visits',0,100000),urgent:int(w.urgent,'Urgent visits',0,100000),maxDoctors:int(w.maxDoctors,'Active staff limit',0,100),rooms:int(w.rooms??rooms,'Window rooms',0,rooms),unavailableDoctors:int(w.unavailableDoctors??0,'Unavailable active doctors',0,qualifiedDoctors-reserveDoctors),reserveUnavailable:int(w.reserveUnavailable??0,'Unavailable reserve doctors',0,reserveDoctors),reserveRequired:int(w.reserveRequired??0,'Reserve required',0,reserveDoctors)};});
+ const windows=x.windows.map(v=>{const w=obj(v);return {routine:int(w.routine,'Routine visits',0,100000),urgent:int(w.urgent,'Urgent visits',0,100000),maxDoctors:int(w.maxDoctors,'Active staff limit',0,100),rooms:int(w.rooms??rooms,'Window rooms',0,rooms),unavailableDoctors:int(w.unavailableDoctors??0,'Unavailable active doctors',0,qualifiedDoctors-reserveDoctors),reserveUnavailable:int(w.reserveUnavailable??0,'Unavailable reserve doctors',0,reserveDoctors),reserveRequired:int(w.reserveRequired??0,'Reserve required',0,100)};});
  let targetDate:string|undefined;
  if(x.targetDate!==undefined){if(typeof x.targetDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x.targetDate)||!Number.isFinite(Date.parse(x.targetDate))||new Date(x.targetDate).toISOString().slice(0,10)!==x.targetDate)throw Error('Invalid target date');targetDate=x.targetDate;}
  let event:ChangeEvent|undefined;
@@ -73,8 +73,10 @@ function solve(p:TimeInput,includeOptions=false){
  const best=new Map<number,Plan>();
  const visit=(counts:number[])=>{
   if(!feasible(counts,bounds))return;
-  const rows=counts.map((n,i)=>tables[i][n]),candidate=summary(p,rows);
-  const old=best.get(candidate.doctorSlots);if(!old||rank(candidate,old)<0)best.set(candidate.doctorSlots,candidate);
+  const rows=counts.map((n,i)=>tables[i][n]);
+  const slots=counts.reduce((a,b)=>a+b,0),old=best.get(slots);
+  const urgent=rows.reduce((n,r)=>n+r.urgentShortfall,0),total=urgent+rows.reduce((n,r)=>n+r.routineShortfall,0),unused=rows.reduce((n,r)=>n+r.unusedCapacity,0);
+  if(!old||urgent<old.urgentShortfall||urgent===old.urgentShortfall&&(total<old.plannedShortfall||total===old.plannedShortfall&&unused<old.unusedCapacity))best.set(slots,summary(p,rows));
  };
  if(p.mode==='daily'){for(let a=0;a<=limits[0];a++)visit([a]);}
  else{for(let a=0;a<=limits[0];a++)for(let b=0;b<=limits[1];b++)for(let c=0;c<=limits[2];c++)visit([a,b,c]);}
