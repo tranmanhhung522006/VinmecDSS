@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n';
 import {useEffect,useState,type FormEvent} from 'react';
 import {CalendarDays,Database,History,Save,ShieldCheck} from 'lucide-react';
 import {request} from '../lib/api';
@@ -61,18 +62,18 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
     finally{setSaving(false)}
   }
   const rows=data?.days.filter(row=>row.day.includes(search.trim())).slice(0,60)??[];
-  return <section className="card panel visit-history-panel" aria-label="Historical Visits">
+  return <section className="card panel visit-history-panel" aria-label={tr("Historical Visits")}>
     <div className="panel-head"><div>
-      <div className="micro">HISTORICAL DATA MANAGEMENT</div>
-      <h2>Historical Visits</h2>
-      <p className="muted">Aggregate data · PostgreSQL</p>
+      <div className="micro">{tr("HISTORICAL DATA MANAGEMENT")}</div>
+      <h2>{tr("Historical Visits")}</h2>
+      <p className="muted">{tr("Aggregate data · PostgreSQL")}</p>
     </div><Database size={21} className="muted"/></div>
     <div className="visit-history-meta">
       <span><CalendarDays size={15}/>{data?fmt(data.totalDays)+' recorded days':loading?'Loading data…':'—'}</span>
-      <span><ShieldCheck size={15}/>Synthetic aggregate data · No patient records</span>
+      <span><ShieldCheck size={15}/>{tr("Synthetic aggregate data · No patient records")}</span>
     </div>
     {canEdit?<form onSubmit={save} className="visit-history-form">
-      <div className="visit-history-form-head"><strong>Add / update observation</strong><span>Manager, Admin and Demo can save</span></div>
+      <div className="visit-history-form-head"><strong>{tr("Add / update observation")}</strong><span>{tr("Manager, Admin and Demo can save")}</span></div>
       <div className="visit-history-fields">
         <label className="field">Observation date
           <input type="date" required max={today()} value={day} onChange={e=>setDay(e.target.value)}/>
@@ -85,29 +86,29 @@ export default function HistoricalVisitsPanel({token,role,onChanged}:Props){
         </label>
       </div>
       <label className="field">Change reason (optional)
-        <input maxLength={300} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Example: Add day 57 for forecast testing"/>
+        <input maxLength={300} value={reason} onChange={e=>setReason(e.target.value)} placeholder={tr("Example: Add day 57 for forecast testing")}/>
       </label>
-      <div className="visit-history-actions"><span>Daily total: <strong>{fmt(morning+afternoon)} visits</strong></span>
+      <div className="visit-history-actions"><span>{tr("Daily total:")} <strong>{fmt(morning+afternoon)} {tr("visits")}</strong></span>
         <button type="submit" className="primary" disabled={saving||!day||morning<0||afternoon<0||morning+afternoon>100000}>
-          <Save size={15}/>{saving?'Saving…':'Save observation'}
+          <Save size={15}/>{saving?'Saving…':tr("Save observation")}
         </button>
       </div>
-    </form>:<p className="visit-history-readonly">Read-only. Sign in as Manager, Admin or Demo to edit.</p>}
+    </form>:<p className="visit-history-readonly">{tr("Read-only. Sign in as Manager, Admin or Demo to edit.")}</p>}
     {error&&<p className="lab-error" role="alert">{error}</p>}
     {notice&&<p className="study-notice" role="status">{notice}</p>}
-    <div className="visit-history-listhead"><div><strong>Daily Visit Records</strong></div>
-      <input type="search" aria-label="Filter observation dates" placeholder="Search YYYY-MM-DD" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+    <div className="visit-history-listhead"><div><strong>{tr("Daily Visit Records")}</strong></div>
+      <input type="search" aria-label={tr("Filter observation dates")} placeholder={tr("Search YYYY-MM-DD")} value={search} onChange={e=>setSearch(e.target.value)}/></div>
     <div className="table-wrap visit-history-scroll">
-      <table><thead><tr><th>Date</th><th>Morning</th><th>Afternoon</th><th>Total visits</th>{canEdit&&<th>Actions</th>}</tr></thead>
+      <table><thead><tr><th>{tr("Date")}</th><th>{tr("Morning")}</th><th>{tr("Afternoon")}</th><th>{tr("Total visits")}</th>{canEdit&&<th>{tr("Actions")}</th>}</tr></thead>
       <tbody>{rows.map(row=><tr key={row.day}><td>{row.day}</td><td>{fmt(row.morningVisits)}</td><td>{fmt(row.afternoonVisits)}</td>
-        <td><strong>{fmt(row.totalVisits)}</strong></td>{canEdit&&<td><button className="secondary" type="button" onClick={()=>pick(row)}>Edit</button></td>}</tr>)}
-        {!rows.length&&<tr><td colSpan={canEdit?5:4}>{loading?'Loading…':'No matching dates.'}</td></tr>}
+        <td><strong>{fmt(row.totalVisits)}</strong></td>{canEdit&&<td><button className="secondary" type="button" onClick={()=>pick(row)}>{tr("Edit")}</button></td>}</tr>)}
+        {!rows.length&&<tr><td colSpan={canEdit?5:4}>{loading?'Loading…':tr("No matching dates.")}</td></tr>}
       </tbody></table></div>
     {canEdit&&changes.length>0&&<details className="visit-history-audit"><summary><History size={15}/> Data change log ({changes.length} recent changes)</summary>
-      <div className="table-wrap"><table><thead><tr><th>Date</th><th>Before (AM/PM)</th><th>After (AM/PM)</th><th>Updated by</th><th>Notes</th></tr></thead>
+      <div className="table-wrap"><table><thead><tr><th>{tr("Date")}</th><th>{tr("Before (AM/PM)")}</th><th>{tr("After (AM/PM)")}</th><th>{tr("Updated by")}</th><th>{tr("Notes")}</th></tr></thead>
         <tbody>{changes.slice(0,25).map(change=><tr key={change.id}><td>{change.day.slice(0,10)}</td><td>{change.beforeMorning??'—'} / {change.beforeAfternoon??'—'}</td>
           <td>{change.afterMorning} / {change.afterAfternoon}</td><td>{change.actor.name}</td><td>{change.reason||'—'}</td></tr>)}</tbody></table></div>
     </details>}
-    <p className="lab-caption">Saved scenarios are not recalculated automatically.</p>
+    <p className="lab-caption">{tr("Saved scenarios are not recalculated automatically.")}</p>
   </section>;
 }
