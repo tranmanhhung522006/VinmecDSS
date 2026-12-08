@@ -1,14 +1,14 @@
 import {tr} from '../lib/i18n';
 import {BrainCircuit,ShieldCheck,Sparkles,ArrowRight,AlertTriangle,UserRound,Lightbulb,Calculator,Send,Clock3} from 'lucide-react';
 import AiVisual from './AiVisual';
-import {visualIntent} from '../lib/ai.visuals';
+import {chartCommand,type ChartRequest,type ChartSource} from '../lib/chart.request';
 import type {AiMessage,AiPreview} from '../lib/ai.types';
 
 type Candidate={id:string;title:string;targetDay:string;demand:number;recommendation:{recommended:{doctors:number;capacity:number;gap:number;addedCostVnd:number}|null}};
 type AiStatus={configured:boolean;remaining:number;dailyLimit:number};
 type Props={
   scenarios:Candidate[];selected:Candidate|null;messages:AiMessage[];status:AiStatus|null;
-  visitor:boolean;previewOnly:boolean;busy:boolean;question:string;
+  visitor:boolean;previewOnly:boolean;busy:boolean;question:string;chartState:ChartRequest|null;chartSources:Record<ChartSource,boolean>;
   onQuestion:(value:string)=>void;onChoose:(id:string)=>void;onAnalyze:()=>void;
   onScenario:()=>void;onLogin:()=>void;onClear:()=>void;
 };
@@ -20,7 +20,14 @@ const presetQuestions=[
   'Create a capacity versus demand chart.',
   'Create a staffing cost chart.',
   'Create a shortfall chart.',
-  'Create a decision infographic.'
+  'Create a decision infographic.',
+  'Create a chart comparing 9 options.',
+  'Increase demand by 20%.',
+  'Show top 5 cheapest options.',
+  'Switch to line chart.',
+  'Create a scatter chart of cost versus shortfall.',
+  'Create a Daily Planning heatmap.',
+  'Create a Shift Allocation stacked chart.'
 ];
 const reasonText:Record<string,string>={
   NOT_CONFIGURED:'OPENAI_API_KEY is not configured.',
@@ -48,8 +55,11 @@ function Preview({data}:{data:AiPreview}){
     {data.requestedOption&&<p className="ai-requested">{tr("Requested staffing option:")} <strong>{data.requestedOption.doctors} {tr("doctors")}</strong>, capacity {vn(data.requestedOption.capacity)} visits, {data.requestedOption.eligible?tr("within limits"):'exceeds staffing or room limits'}.</p>}
   </div>;
 }
-export default function AiWorkspace({scenarios,selected,messages,status,visitor,previewOnly,busy,question,onQuestion,onChoose,onAnalyze,onScenario,onLogin,onClear}:Props){
+export default function AiWorkspace({scenarios,selected,messages,status,visitor,previewOnly,busy,question,chartState,chartSources,onQuestion,onChoose,onAnalyze,onScenario,onLogin,onClear}:Props){
   const chosen=selected?.recommendation.recommended;
+  const available=Object.values(chartSources).some(Boolean);
+  const isChart=!!chartCommand(question,chartState);
+  const sourceNames:Record<ChartSource,string>={aggregate:'Aggregate scenario',daily:'Daily Planning',shift:'Shift Allocation',history:'Visit History'};
   return <div className="ai-workspace">
     <section className="ai-hero card"><div className="ai-hero-icon"><BrainCircuit size={28}/></div>
       <div className="ai-hero-content"><h2>{tr("AI Advisor")}</h2>
@@ -70,10 +80,10 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
         <div><small>{tr("CURRENT SCENARIO")}</small><strong>{selected.title}</strong><span>{selected.targetDay.slice(0,10)}</span></div>
         <div><small>{tr("ORIGINAL DEMAND")}</small><strong>{vn(selected.demand)} {tr("visits")}</strong></div>
         <div><small>{tr("CURRENT OPTION")}</small><strong>{chosen?chosen.doctors+' doctors':tr("Infeasible")}</strong><span>{chosen?'Capacity '+vn(chosen.capacity)+' visits':tr("Review resources")}</span></div>
-      </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>{tr("No scenario selected.")}</strong><p>{tr("Create and save a scenario to begin.")}</p></div><button type="button" className="primary" onClick={onScenario}>{tr("Create scenario")} <ArrowRight size={15}/></button></div>}
-      {previewOnly&&<p className="muted">{tr("Unsaved scenarios support visual exports. Save the scenario before requesting conversational AI analysis.")}</p>}
+      </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>{tr("No scenario selected.")}</strong><p>{tr("Calculate a scenario or planning result, or use available history for charts.")}</p></div><button type="button" className="primary" onClick={onScenario}>{tr("Create scenario")} <ArrowRight size={15}/></button></div>}
+      {previewOnly&&<p className="muted">{tr("Charts and hypothetical calculations work without saving. Save the aggregate scenario for conversational AI advice.")}</p>}
       {visitor&&<div className="ai-guest-note"><UserRound size={17}/><span>{tr("Public preview uses rules. Sign in to access AI.")}</span><button type="button" className="secondary" onClick={onLogin}>{tr("Sign in")}</button></div>}
-      {selected&&<>
+      {available&&<>
         <div className="ai-conversation" aria-live="polite" aria-label={tr("AI analysis conversation")}>
           {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>{tr("No conversation yet")}</p></div>}
           {messages.map(m=><article className={'ai-chat-bubble '+(m.role==='user'?'from-user':'from-assistant')} key={m.id}>
@@ -91,8 +101,9 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
           </article>)}
         </div>
         <label className="field">{tr("Next question")}<textarea value={question} rows={3} maxLength={600} onChange={e=>onQuestion(e.target.value)} placeholder={tr("Ask for a chart, infographic, risk or demand changes...")}/></label>
+        <div className="ai-chart-context"><strong>{tr("Chart context")}</strong><div className="ai-question-row">{(Object.keys(chartSources) as ChartSource[]).filter(k=>chartSources[k]).map(k=><button key={k} type="button" className="ai-prompt" onClick={()=>onQuestion("Create a chart from "+sourceNames[k])}>{tr(sourceNames[k])}</button>)}</div>{chartState&&<p className="tiny muted">{tr("Last chart")}: {tr(sourceNames[chartState.source])} · {tr(chartState.format)} · {tr(chartState.metric)}{chartState.count!==null?" · "+chartState.count+" "+tr("options"):""}. {tr("Follow-up chart requests retain prior assumptions.")}</p>}</div>
         <div className="ai-question-row">{presetQuestions.map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>onQuestion(q)}>{tr(q)}</button>)}</div>
-        <div className="ai-input-actions"><button type="button" className="primary" disabled={busy||question.trim().length<4||(previewOnly&&!visualIntent(question))} onClick={onAnalyze}>
+        <div className="ai-input-actions"><button type="button" className="primary" disabled={busy||question.trim().length<4||((previewOnly||!selected)&&!isChart)} onClick={onAnalyze}>
           {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?tr("Analyzing…"):visitor?tr("View explanation"):tr("Send question")}</button>
           {messages.length>0&&<button type="button" className="secondary" disabled={busy} onClick={onClear}>{tr("Clear conversation")}</button>}
         </div>
