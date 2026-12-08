@@ -8,8 +8,9 @@ const sourcePatterns:[ChartSource,RegExp][]=[['history',/\b(history|historical|f
 export function chartCommand(question:string,previous?:ChartRequest|null,fallback:ChartSource='aggregate'):ChartRequest|null{
  const q=norm(question);
  const explicit=/\b(chart|graph|plot|visualize|visualise|infographic|image|diagram|bieu do|do thi|hinh anh|tao anh|so do|heatmap|radar|scatter|stacked|table|bang so sanh)\b/.test(q)||/vẽ/i.test(question);
- const follow=!!previous&&!/\b(why|explain|giai thich|tai sao|vi sao)\b/.test(q)&&/\b(top\s*\d+|\d+\s*(options?|phuong an)|(?:tang|giam|increase|decrease|add|remove|them|bot|set|doi|change|switch|chuyen|chi lay|lay|reset|regenerate|ve lai|tao lai|quay ve|neu|if)\b)/.test(q);
- if(!explicit&&!follow)return null;
+ const follow=!!previous&&!/\b(why|explain|giai thich|tai sao|vi sao)\b/.test(q)&&/\b(top\s*\d+|\d+\s*(options?|phuong an)|(?:tang|giam|increases?|decreases?|reduces?|add|remove|them|bot|set|doi|change|switch|chuyen|chi lay|lay|reset|regenerate|ve lai|tao lai|quay ve|neu|if|all options|tat ca phuong an|feasible only|current limits|giu nguyen nguon luc|khoi phuc|dat lai)\b)/.test(q);
+ const assignment=!!previous&&/\b(?:demand|nhu cau|luot kham|doctors?|bac si|rooms?|phong kham)\s*(?:=|:|to|la|thanh|con)\s*\d/.test(q);
+ if(!explicit&&!follow&&!assignment)return null;
  let next={...(previous??chartDefaults(fallback))};
  if(/\b(reset|quay ve|khoi phuc|dat lai)\b/.test(q))next=chartDefaults(next.source);
  const source=sourcePatterns.find(([,re])=>re.test(q))?.[0];
@@ -56,7 +57,7 @@ export function chartCommand(question:string,previous?:ChartRequest|null,fallbac
  if(dd!==null){next.doctorDelta=next.doctors!==null?next.doctorDelta:next.doctorDelta+dd;if(next.doctors!==null)next.doctors+=dd;next.expand=false;}
  if(rd!==null){next.roomDelta=next.rooms!==null?next.roomDelta:next.roomDelta+rd;if(next.rooms!==null)next.rooms+=rd;next.expand=false;}
  const absolute=(terms:string)=>q.match(new RegExp('(?:'+terms+')\\s*(?:=|:|to|at|la|thanh|len|xuong|con)\\s*(\\d+)\\b'))??q.match(new RegExp('(?:set|doi|chuyen|dat)\\s*(?:'+terms+')\\s*(?:to|thanh|la)?\\s*(\\d+)\\b'));
- const ad=absolute('demand|nhu cau|luot kham'),doc=absolute('available doctors|total doctors|doctors?|tong so bac si|bac si'),room=absolute('rooms?|phong kham');
+ const ad=absolute('demand|nhu cau|luot kham'),doc=absolute('available doctors|total doctors|doctors?|tong so bac si|bac si')??q.match(/\b(?:with|using|voi)\s*(\d+)\s*(?:doctors?|bac si)\b/),room=absolute('rooms?|phong kham')??q.match(/\b(?:with|using|voi)\s*(\d+)\s*(?:rooms?|phong kham)\b/);
  if(ad){next.absoluteDemand=Number(ad[1]);next.demandPercent=0;}
  if(doc){next.doctors=Number(doc[1]);next.doctorDelta=0;next.expand=false;}
  if(room){next.rooms=Number(room[1]);next.roomDelta=0;next.expand=false;}
@@ -64,6 +65,7 @@ export function chartCommand(question:string,previous?:ChartRequest|null,fallbac
  if(win)next.windowIndex=Number(win[1])-1;
  else if(/\b(all windows|tat ca ca|tat ca khung gio)\b/.test(q))next.windowIndex=-1;
  if(/\b(chi phuong an kha thi|feasible only|current limits|giu nguyen nguon luc)\b/.test(q))next.expand=false;
+ if(/\b(original resources|nguon luc ban dau|current limits)\b/.test(q)){next.doctors=null;next.rooms=null;next.doctorDelta=0;next.roomDelta=0;next.expand=false;}
  if(next.source==='history'){next.metric='demand';if(!/\b(bar chart|column chart|bieu do cot|table|bang so sanh)\b/.test(q))next.format='line';}
  return next;
 }
