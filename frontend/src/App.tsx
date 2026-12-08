@@ -1,6 +1,6 @@
 import {tr,useLanguage,LanguageSwitch} from './lib/i18n';
 import {useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
-import PriorityPlanning,{forecastPlanningDraft,type PlanningDraft} from './components/PriorityPlanning';
+import PriorityPlanning,{forecastPlanningDraft,type PlanningDraft,type Input} from './components/PriorityPlanning';
 import StaffLogin from './components/StaffLogin';
 import ForecastComparisonPanel from './components/ForecastComparisonPanel';
 import HistoricalVisitsPanel from './components/HistoricalVisitsPanel';
@@ -9,7 +9,8 @@ import ModelCatalog from './components/ModelCatalog';
 import WorkflowGuide from './components/WorkflowGuide';
 import OperationsDashboard from './components/OperationsDashboard';
 import AiWorkspace from './components/AiWorkspace';
-import {visualIntent,isVisualHypothesis,scenarioVisual} from './lib/ai.visuals';
+import {chartCommand,type ChartRequest,type ChartSource} from './lib/chart.request';
+import {buildChart} from './lib/chart.builder';
 import type {AiMessage,AiAnswer} from './lib/ai.types';
 import {ApiError,request,loadSession,saveSession,clearSession,type StaffUser} from './lib/api';
 import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal,Database} from 'lucide-react';
@@ -66,6 +67,9 @@ export default function App(){
   const [forecastQuality,setForecastQuality]=useState<ForecastQuality|null>(null);
   const [aiStatus,setAiStatus]=useState<{configured:boolean;remaining:number;dailyLimit:number}|null>(null);
   const [aiMessages,setAiMessages]=useState<AiMessage[]>([]);
+  const [chartState,setChartState]=useState<ChartRequest|null>(null);
+  const calculatedPlans=useRef<Partial<Record<'daily'|'shift',Input>>>({});
+  const lastChartSource=useRef<ChartSource>('aggregate');
   const [historySearch,setHistorySearch]=useState(''),[historyStatus,setHistoryStatus]=useState('ALL');
   const filteredScenarios=scenarios.filter(s=>(historyStatus==='ALL'||(s.decision?.action||'PENDING')===historyStatus)
     && (s.title+' '+s.targetDay+' '+(s.author?.name||'')).toLocaleLowerCase().includes(historySearch.trim().toLocaleLowerCase()));
@@ -93,7 +97,7 @@ export default function App(){
   const resultStale=!!selected&&resultKey!==null&&(resultKey!==inputKey||!forecastReady);
   const canAnalyze=!!targetDay&&!!title.trim()&&forecastReady&&Number.isInteger(effectiveBaseline)&&effectiveBaseline>=0&&effectiveBaseline<=100000&&resourceValid;
   const canSave=!!selected&&isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&!resultStale&&canAnalyze;
-  function resetPrivateState(){planningDrafts.current={};setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
+  function resetPrivateState(){planningDrafts.current={};calculatedPlans.current={};lastChartSource.current='aggregate';setChartState(null);setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
   // Direct account switch: one click always displays the login screen.
   function revokeActiveSession(){
     // Revoke on the server, but never trap the user in a broken session if offline.
@@ -157,7 +161,7 @@ export default function App(){
     setDemandSource(source);
   }
   function showResult(s:Scenario,key:string){
-    setSelected(s);setResultKey(key);setInsight(null);setAiMessages([]);setReportOpen(false);
+    setSelected(s);setResultKey(key);setInsight(null);setAiMessages([]);setChartState(null);lastChartSource.current='aggregate';setReportOpen(false);
     setSelectedDoctors(s.recommendation.recommended?.doctors??s.alternatives.find(a=>a.eligible)?.doctors??0);
   }
   async function runScenario(e:FormEvent){
@@ -196,15 +200,27 @@ export default function App(){
     });
   }
   async function converseWithAi(){
-    if(!selected||question.trim().length<4||resultStale)return;
-    const prompt=question.trim(),kind=visualIntent(prompt),hypothesis=isVisualHypothesis(prompt);
-    if(kind&&(!hypothesis||kind==='shift'||isVisitor||isPreview)){
-      const visual=kind==='shift'||hypothesis?null:scenarioVisual(selected,kind);
-      const answer=visual?tr('Visual generated from the selected DSS scenario. Download it as PNG or SVG.'):kind==='shift'?tr('This aggregate scenario has no shift roster. Open Shift Allocation to visualize a calculated shift plan.'):hypothesis?tr('For a conversational what-if chart, sign in and save the scenario first. You can also calculate the what-if in the planning module.'):tr('No eligible staffing options are available for this chart. Review the scenario constraints.');
-      const id=Date.now()+aiMessages.length*2;
-      setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:answer,visual:visual??undefined}]);setQuestion('');return;
+    if(busy||question.trim().length<4)return;
+    const prompt=question.trim();
+    const fallback=lastChartSource.current==='aggregate'&&(!selected||resultStale)?calculatedPlans.current.shift?'shift':calculatedPlans.current.daily?'daily':'history':lastChartSource.current;
+    const spec=chartCommand(prompt,chartState,fallback);
+    if(spec){
+      await doAction(async expected=>{
+        const id=Date.now()+aiMessages.length*2;
+        try{
+          const output=await buildChart(spec,{aggregate:resultStale?null:selected,daily:calculatedPlans.current.daily,shift:calculatedPlans.current.shift,history:summary?.daily??[],forecast});
+          if(expected!==revision.current)return;
+          setChartState(spec);
+          setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:output.notes.join('\n'),visual:output.visual}]);
+        }catch(e){
+          if(expected!==revision.current)return;
+          setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:e instanceof Error?e.message:tr('Chart request could not be completed.')}]);
+        }
+        setQuestion('');
+      });
+      return;
     }
-    if(!isVisitor&&isPreview)return;
+    if(!selected||resultStale||(!isVisitor&&isPreview))return;
     const history=aiMessages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,500)}));
     await doAction(async expected=>{
       let result:AiAnswer;
@@ -222,7 +238,7 @@ export default function App(){
       const id=Date.now()+aiMessages.length*2;
       setAiMessages(previous=>[...previous.slice(-12),
         {id,role:'user',text:prompt},
-        {id:id+1,role:'assistant',text:result.answer,response:result,visual:kind&&result.evidence.comparison?scenarioVisual(selected,kind,result.evidence.comparison)??undefined:undefined}]);
+        {id:id+1,role:'assistant',text:result.answer,response:result}]);
       setQuestion('');
       if(!isVisitor){
         const status=await request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).catch(()=>null);
@@ -299,16 +315,16 @@ export default function App(){
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
-  {tab==='capacity'&&<PriorityPlanning mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
-  {tab==='shifts'&&<PriorityPlanning mode="shift" draft={planningDrafts.current.shift} onDraft={d=>{planningDrafts.current.shift=d;}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='capacity'&&<PriorityPlanning onCalculated={p=>{calculatedPlans.current.daily=p;lastChartSource.current='daily';setChartState(null);}} mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='shifts'&&<PriorityPlanning onCalculated={p=>{calculatedPlans.current.shift=p;lastChartSource.current='shift';setChartState(null);}} mode="shift" draft={planningDrafts.current.shift} onDraft={d=>{planningDrafts.current.shift=d;}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
 
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
   {tab==='ai'&&<AiWorkspace
-    scenarios={scenarios} selected={resultStale?null:selected} previewOnly={!isVisitor&&isPreview} messages={aiMessages} status={aiStatus}
+    scenarios={scenarios} selected={resultStale?null:selected} previewOnly={!isVisitor&&isPreview} chartState={chartState} chartSources={{aggregate:!!selected&&!resultStale,daily:!!calculatedPlans.current.daily,shift:!!calculatedPlans.current.shift,history:!!summary?.daily.length}} messages={aiMessages} status={aiStatus}
     visitor={isVisitor} busy={busy} question={question} onQuestion={setQuestion}
     onChoose={id=>void selectScenarioForAi(id)}
     onAnalyze={()=>void converseWithAi()}
-    onClear={()=>setAiMessages([])}
+    onClear={()=>{setAiMessages([]);setChartState(null);}}
     onScenario={()=>navigate('scenario')} onLogin={switchAccount}/>}
   {tab==='scenario'&&<div className="two-col forecast-workspace"><div className="left-stack"><form className="card panel" onSubmit={runScenario}>
     <div className="panel-head"><div><h2>{tr("STEP 1 · FORECAST")}</h2><p className="muted">{tr("Weekday Mean (4) · Moving Average (7) · What-if Analysis")}</p></div><CalendarClock size={19} className="muted"/></div>
