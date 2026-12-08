@@ -8,7 +8,7 @@ const sourcePatterns:[ChartSource,RegExp][]=[['history',/\b(history|historical|f
 export function chartCommand(question:string,previous?:ChartRequest|null,fallback:ChartSource='aggregate'):ChartRequest|null{
  const q=norm(question);
  const explicit=/\b(chart|graph|plot|visualize|visualise|infographic|image|diagram|bieu do|do thi|hinh anh|tao anh|so do|heatmap|radar|scatter|stacked|table|bang so sanh)\b/.test(q)||/vẽ/i.test(question);
- const follow=!!previous&&/\b(top\s*\d+|\d+\s*(options?|phuong an)|(?:tang|giam|increase|decrease|add|remove|them|bot|set|doi|change|switch|chuyen|chi lay|lay|reset|regenerate|ve lai|tao lai|quay ve|neu|if)\b)/.test(q);
+ const follow=!!previous&&!/\b(why|explain|giai thich|tai sao|vi sao)\b/.test(q)&&/\b(top\s*\d+|\d+\s*(options?|phuong an)|(?:tang|giam|increase|decrease|add|remove|them|bot|set|doi|change|switch|chuyen|chi lay|lay|reset|regenerate|ve lai|tao lai|quay ve|neu|if)\b)/.test(q);
  if(!explicit&&!follow)return null;
  let next={...(previous??chartDefaults(fallback))};
  if(/\b(reset|quay ve|khoi phuc|dat lai)\b/.test(q))next=chartDefaults(next.source);
@@ -22,7 +22,7 @@ export function chartCommand(question:string,previous?:ChartRequest|null,fallbac
  else if(/\b(bar chart|column chart|bieu do cot|sang bar)\b/.test(q))next.format='bar';
  else if(/\b(infographic|image|hinh anh|tao anh)\b/.test(q))next.format='infographic';
  else if(/\b(table|bang so sanh|dang bang)\b/.test(q))next.format='table';
- if(/\b(cost|budget|chi phi|ngan sach)\b/.test(q)&&!/(?:cost|chi phi)\s*(?:tang|giam|increase|decrease)\s*\d/.test(q))next.metric='cost';
+ if(/\b(cost|budget|chi phi|ngan sach)\b/.test(q)&&!/(?:cost|chi phi)\s*(?:tang|giam|increase|decrease)\s*\d/.test(q)&&!/(?:tang|giam|increase|decrease)\s*(?:staff\s+)?(?:cost|chi phi)\s*(?:by\s*)?\d/.test(q))next.metric='cost';
  else if(/\b(shortfall|unmet|gap|thieu hut|qua tai)\b/.test(q))next.metric='shortfall';
  else if(/\b(utilization|ty le su dung|hieu suat su dung)\b/.test(q))next.metric='utilization';
  else if(/\b(staff hours|doctor hours|gio cong)\b/.test(q))next.metric='staff-hours';
@@ -64,6 +64,6 @@ export function chartCommand(question:string,previous?:ChartRequest|null,fallbac
  if(win)next.windowIndex=Number(win[1])-1;
  else if(/\b(all windows|tat ca ca|tat ca khung gio)\b/.test(q))next.windowIndex=-1;
  if(/\b(chi phuong an kha thi|feasible only|current limits|giu nguyen nguon luc)\b/.test(q))next.expand=false;
- if(next.source==='history'){next.metric='demand';if(next.format==='heatmap'||next.format==='radar'||next.format==='scatter'||next.format==='stacked')next.format='line';}
+ if(next.source==='history'){next.metric='demand';if(!/\b(bar chart|column chart|bieu do cot|table|bang so sanh)\b/.test(q))next.format='line';}
  return next;
 }
