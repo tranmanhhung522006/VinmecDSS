@@ -1,5 +1,6 @@
 import {tr} from '../lib/i18n';
 import PriorityWhatIf from './PriorityWhatIf';
+import PriorityVisualPanel from './PriorityVisualPanel';
 import {useEffect,useState} from 'react';
 import {request} from '../lib/api';
 import {AlertTriangle,ArrowRight,Calculator,ShieldCheck,RefreshCw} from 'lucide-react';
@@ -90,6 +91,7 @@ export default function PriorityPlanning({token,onSaved,forecast,mode,draft,onDr
     </>}
    </section>
   </div>
+  {result&&<PriorityVisualPanel plan={result.recommended} source={result.inputs.specialty+' · '+date+' · '+tr('Original plan')} mode={mode} reserveFeasible={result.reserveFeasible}/>}
   {result&&<PriorityWhatIf input={result.inputs}/>}
   <p className="vd-boundary"><ShieldCheck size={15}/> {tr("Synthetic aggregate data only. Urgency must be confirmed by clinical staff; emergency care is outside this prototype.")}</p>
  </div>;
