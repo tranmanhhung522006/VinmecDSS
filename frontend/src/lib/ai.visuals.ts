@@ -5,7 +5,7 @@ export type VisualScenario={title:string;targetDay:string;baselineDemand:number;
 const normalized=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 export function visualIntent(question:string):VisualKind|null{
  const q=normalized(question);
- if(!/\b(chart|graph|plot|visualize|visualise|visualization|infographic|image|diagram|bieu do|do thi|ve|hinh anh|tao anh|so do)\b/.test(q))return null;
+ if(!/\b(chart|graph|plot|visualize|visualise|visualization|infographic|image|diagram|bieu do|do thi|hinh anh|tao anh|so do)\b/.test(q)&&!/vẽ/i.test(question))return null;
  if(/\b(infographic|image|hinh anh|tao anh|so do|diagram)\b/.test(q))return 'brief';
  if(/\b(shift|ca truc|khung gio|phan ca)\b/.test(q))return 'shift';
  if(/\b(cost|budget|chi phi|ngan sach)\b/.test(q))return 'cost';
