@@ -9,6 +9,7 @@ import ModelCatalog from './components/ModelCatalog';
 import WorkflowGuide from './components/WorkflowGuide';
 import OperationsDashboard from './components/OperationsDashboard';
 import AiWorkspace from './components/AiWorkspace';
+import {visualIntent,isVisualHypothesis,scenarioVisual} from './lib/ai.visuals';
 import type {AiMessage,AiAnswer} from './lib/ai.types';
 import {ApiError,request,loadSession,saveSession,clearSession,type StaffUser} from './lib/api';
 import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal,Database} from 'lucide-react';
@@ -195,8 +196,15 @@ export default function App(){
     });
   }
   async function converseWithAi(){
-    if(!selected||(!isVisitor&&isPreview)||question.trim().length<4)return;
-    const prompt=question.trim();
+    if(!selected||question.trim().length<4||resultStale)return;
+    const prompt=question.trim(),kind=visualIntent(prompt),hypothesis=isVisualHypothesis(prompt);
+    if(kind&&(!hypothesis||kind==='shift'||isVisitor||isPreview)){
+      const visual=kind==='shift'||hypothesis?null:scenarioVisual(selected,kind);
+      const answer=visual?tr('Visual generated from the selected DSS scenario. Download it as PNG or SVG.'):kind==='shift'?tr('This aggregate scenario has no shift roster. Open Shift Allocation to visualize a calculated shift plan.'):hypothesis?tr('For a conversational what-if chart, sign in and save the scenario first. You can also calculate the what-if in the planning module.'):tr('No eligible staffing options are available for this chart. Review the scenario constraints.');
+      const id=Date.now()+aiMessages.length*2;
+      setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:answer,visual:visual??undefined}]);setQuestion('');return;
+    }
+    if(!isVisitor&&isPreview)return;
     const history=aiMessages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,500)}));
     await doAction(async expected=>{
       let result:AiAnswer;
@@ -214,7 +222,7 @@ export default function App(){
       const id=Date.now()+aiMessages.length*2;
       setAiMessages(previous=>[...previous.slice(-12),
         {id,role:'user',text:prompt},
-        {id:id+1,role:'assistant',text:result.answer,response:result}]);
+        {id:id+1,role:'assistant',text:result.answer,response:result,visual:kind&&result.evidence.comparison?scenarioVisual(selected,kind,result.evidence.comparison)??undefined:undefined}]);
       setQuestion('');
       if(!isVisitor){
         const status=await request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).catch(()=>null);
@@ -296,7 +304,7 @@ export default function App(){
 
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
   {tab==='ai'&&<AiWorkspace
-    scenarios={scenarios} selected={!isVisitor&&isPreview?null:selected} messages={aiMessages} status={aiStatus}
+    scenarios={scenarios} selected={resultStale?null:selected} previewOnly={!isVisitor&&isPreview} messages={aiMessages} status={aiStatus}
     visitor={isVisitor} busy={busy} question={question} onQuestion={setQuestion}
     onChoose={id=>void selectScenarioForAi(id)}
     onAnalyze={()=>void converseWithAi()}
