@@ -13,7 +13,7 @@ const pct=(n:number,p:number)=>Math.round(n*(1+p/100));
 const number=(n:number)=>n.toLocaleString('en-GB');
 const changed=(r:ChartRequest)=>r.demandPercent!==0||r.absoluteDemand!==null||r.doctors!==null||r.doctorDelta!==0||r.rooms!==null||r.roomDelta!==0||r.productivityPercent!==0||r.costPercent!==0;
 function distribute(total:number,weights:number[]){const sum=weights.reduce((a,b)=>a+b,0);const raw=weights.map(w=>sum?total*w/sum:total/weights.length);const rounded=raw.map(Math.floor);let left=total-rounded.reduce((a,b)=>a+b,0);const order=raw.map((v,i)=>({i,r:v-rounded[i]})).sort((a,b)=>b.r-a.r);for(const {i} of order){if(left--<=0)break;rounded[i]++;}return rounded;}
-export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:VisualData;notes:string[]}>{
+export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:VisualData;notes:string[];state?:ChartRequest}>{
  const notes:string[]=[];
  if(r.count!==null)check(r.count,1,100,'Number of options');
  if(!Number.isFinite(r.demandPercent)||r.demandPercent< -50||r.demandPercent>100||!Number.isFinite(r.productivityPercent)||r.productivityPercent< -20||r.productivityPercent>20||!Number.isFinite(r.costPercent)||r.costPercent< -50||r.costPercent>100)throw Error('Use demand and cost changes between -50% and +100%, and productivity between -20% and +20%.');
@@ -21,9 +21,11 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   if(!c.history.length)throw Error('No historical visit data is available.');
   if(changed(r))throw Error('Select aggregate, Daily Planning or Shift Allocation for what-if changes.');
   const rows=c.history.map(h=>({label:h.day.slice(0,10),value:h.visits}));
-  if(c.forecast)rows.push({label:c.forecast.targetDay+' (forecast)',value:c.forecast.predictedVisits});
+  if(c.forecast&&!c.history.some(h=>h.day.slice(0,10)===c.forecast!.targetDay))rows.push({label:c.forecast.targetDay+' (forecast)',value:c.forecast.predictedVisits});
+  rows.sort((a,b)=>a.label.localeCompare(b.label));
   return {visual:{kind:'demand',format:r.format==='bar'?'bar':'line',title:'Recorded visits and forecast',source:'Visit History · Synthetic data',unit:'visits',categoryLabel:'Date',rows},notes:['Recorded visits are synthetic. The forecast point is included only when a forecast is available.']};
  }
+ let effectiveState:ChartRequest|undefined;
  let options:Opt[]=[],source='',demand=0,reference=0,rec:Opt|undefined,priority=false,shift=false,actual=0,expanded=false;
  if(r.source==='aggregate'){
   const base=c.aggregate;if(!base)throw Error('Calculate or select an aggregate scenario first.');
@@ -35,9 +37,9 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   if(a.rooms<a.currentDoctors)throw Error('Clinic rooms cannot be lower than current staffing in the aggregate model.');
   a.visitsPerDoctor=check(pct(a.visitsPerDoctor,r.productivityPercent),1,200,'Visits per doctor');
   a.extraDoctorCost=check(pct(a.extraDoctorCost,r.costPercent),0,100000000,'Cost per extra doctor');
-  if(r.expand&&r.count!==null&&!r.coveredOnly&&r.doctors===null&&!r.doctorDelta&&r.rooms===null&&!r.roomDelta){
+  if(r.expand&&r.count!==null&&!r.coveredOnly){
    const end=check(a.currentDoctors+r.count-1,a.currentDoctors,100,'Requested staffing range');
-   if(end>Math.min(a.availableDoctors,a.rooms)){a.availableDoctors=Math.max(a.availableDoctors,end);a.rooms=Math.max(a.rooms,end);expanded=true;notes.push('Expanded simulation: available doctors and rooms increased to '+a.availableDoctors+' / '+a.rooms+'. Original limit: '+originalLimit+'. No real resources were added.');}
+   if(end>Math.min(a.availableDoctors,a.rooms)){a.availableDoctors=Math.max(a.availableDoctors,end);a.rooms=Math.max(a.rooms,end);expanded=true;effectiveState={...r,doctors:a.availableDoctors,rooms:a.rooms,doctorDelta:0,roomDelta:0,expand:false};notes.push('Expanded simulation: available doctors and rooms increased to '+a.availableDoctors+' / '+a.rooms+'. Original limit: '+originalLimit+'. No real resources were added.');}
   }
   demand=check(r.absoluteDemand??pct(base.demand,r.demandPercent),0,100000,'Projected demand');reference=demand;
   const result=await request<Aggregate>('/public/evaluate','POST',{title:base.title.slice(0,100),targetDay:base.targetDay.slice(0,10),baselineDemand:demand,growthPercent:0,...a});
@@ -66,7 +68,7 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   notes.push('Priority assumptions: '+number(demand)+' visits; '+a.availableDoctors+' available, '+a.reserveDoctors+' reserve, '+a.rooms+' rooms; '+a.routineMinutes+'/'+a.urgentMinutes+' minutes per visit; '+number(a.extraDoctorCost)+' VND per extra doctor-day.');
   if(r.format==='heatmap'){
    const result=await request<Robust>('/public/priority-analysis','POST',{action:'robustness',input:a});
-   return {visual:{kind:'shortfall',format:'heatmap',title:'Decision robustness · 25 cases',source,unit:'visits',rows:[],heatmap:result.cases.map(z=>({x:z.productivityDelta,y:z.demandDelta,value:z.baseline.plannedShortfall,critical:z.baseline.urgentShortfall>0||!z.baseline.reserveFeasible,reserveDeficit:!z.baseline.reserveFeasible}))},notes:[...notes,'Fixed original allocation for these assumptions; each cell is unmet visits. Red indicates priority shortfall or reserve deficit.']};
+   return {visual:{kind:'shortfall',format:'heatmap',title:'Decision robustness · 25 cases',source,unit:'visits',rows:[],heatmap:result.cases.map(z=>({x:z.productivityDelta,y:z.demandDelta,value:z.baseline.plannedShortfall,critical:z.baseline.urgentShortfall>0||!z.baseline.reserveFeasible,reserveDeficit:!z.baseline.reserveFeasible}))},state:effectiveState,notes:[...notes,'Fixed original allocation for these assumptions; each cell is unmet visits. Red indicates priority shortfall or reserve deficit.']};
   }
   const result=await request<Priority>('/public/priority-plan','POST',a);
   const toOpt=(o:Priority['options'][number],i:number):Opt=>({label:String(shift?o.doctorSlots:o.doctors),doctors:o.doctors,capacity:o.capacity,cost:o.addedCostVnd,shortfall:o.plannedShortfall,score:-i,utilization:o.capacity?100*o.workload/o.capacity:0,hours:o.staffMinutes/60,reserve:a.reserveDoctors,covered:!o.plannedShortfall&&result.reserveFeasible,urgent:o.urgentShortfall,routine:o.routineShortfall});
@@ -76,7 +78,7 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   if(r.format==='stacked'||r.metric==='reserve'){
    if(!shift&&r.metric==='reserve')notes.push('Daily reserve count is the protected on-duty roster, not the total reserve pool.');
    const shortage=r.metric==='shortfall',visits=r.metric==='demand',staff=!shortage&&!visits;
-   return {visual:{kind:shortage?'shortfall':staff?'shift':'demand',format:'stacked',title:shortage?'Unmet visits by priority':staff?'Doctors by time window':'Visits by priority',source,categoryLabel:'Time window',unit:staff?'doctors':'visits',primaryLabel:shortage?'Urgent unmet':staff?'Outpatient doctors':'Routine visits',secondaryLabel:shortage?'Routine unmet':staff?'Reserve on duty':'Urgent outpatient visits',rows:result.recommended.assignments.map(x=>({label:x.name,value:shortage?x.urgentShortfall:staff?x.doctors:x.routine,secondary:shortage?x.routineShortfall:staff?x.reserveIds.length:x.urgent}))},notes};
+   return {visual:{kind:shortage?'shortfall':staff?'shift':'demand',format:'stacked',title:shortage?'Unmet visits by priority':staff?'Doctors by time window':'Visits by priority',source,categoryLabel:'Time window',unit:staff?'doctors':'visits',primaryLabel:shortage?'Urgent unmet':staff?'Outpatient doctors':'Routine visits',secondaryLabel:shortage?'Routine unmet':staff?'Reserve on duty':'Urgent outpatient visits',rows:result.recommended.assignments.map(x=>({label:x.name,value:shortage?x.urgentShortfall:staff?x.doctors:x.routine,secondary:shortage?x.routineShortfall:staff?x.reserveIds.length:x.urgent}))},notes,state:effectiveState};
   }
  }
  actual=options.length;
@@ -89,25 +91,25 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
  const filtered=r.coveredOnly?ranked.filter(o=>o.covered):ranked;
  const shown=filtered.slice(0,r.count??filtered.length);
  if(r.format==='infographic'){
-  return {visual:{kind:'brief',title:'Decision infographic',source,unit:'visits',rows:[],metrics:[{label:'Projected demand',value:number(demand)},{label:'Recommended doctors',value:rec?String(rec.doctors):'—'},{label:'Capacity',value:rec?number(rec.capacity)+(priority?' min':''):'—'},{label:'Shortfall',value:rec?number(rec.shortfall):'—'},{label:'Additional cost',value:rec?number(rec.cost)+' ₫':'—'},{label:'Evaluated options',value:String(actual)}]},notes};
+  return {visual:{kind:'brief',title:'Decision infographic',source,unit:'visits',rows:[],metrics:[{label:'Projected demand',value:number(demand)},{label:'Recommended doctors',value:rec?String(rec.doctors):'—'},{label:'Capacity',value:rec?number(rec.capacity)+(priority?' min':''):'—'},{label:'Shortfall',value:rec?number(rec.shortfall):'—'},{label:'Additional cost',value:rec?number(rec.cost)+' ₫':'—'},{label:'Evaluated options',value:String(actual)}]},notes,state:effectiveState};
  }
  if(!shown.length)throw Error('No options match these constraints and filters.');
  if(r.metric==='demand'&&r.format!=='scatter'&&r.format!=='radar'){
   const original=r.source==='aggregate'?c.aggregate!.demand:(shift?c.shift!:c.daily!).windows.reduce((n,w)=>n+w.routine+w.urgent,0);
-  return {visual:{kind:'demand',format:r.format,title:'Demand comparison',source,unit:'visits',rows:[{label:'Original demand',value:original},{label:'Projected demand',value:demand}]},notes};
+  return {visual:{kind:'demand',format:r.format,title:'Demand comparison',source,unit:'visits',rows:[{label:'Original demand',value:original},{label:'Projected demand',value:demand}]},notes,state:effectiveState};
  }
  if(r.count!==null&&shown.length<r.count)notes.push('Requested '+r.count+' options; only '+shown.length+' match the current constraints and filters.');
- notes.push('Displaying '+shown.length+' of '+actual+' evaluated options. All results are unsaved synthetic previews.');
+ notes.push('Displaying '+(r.format==='radar'?Math.min(5,shown.length):shown.length)+' of '+actual+' evaluated options. All results are unsaved synthetic previews.');
  const metric=r.metric,kind:VisualKind=metric==='cost'?'cost':metric==='shortfall'?'shortfall':'capacity';
  const value=(o:Opt)=>metric==='cost'?o.cost:metric==='shortfall'?o.shortfall:metric==='utilization'?o.utilization:metric==='staff-hours'?o.hours:o.capacity;
  const unit=metric==='cost'?'VND':metric==='staff-hours'?'hours':metric==='utilization'?'%':metric==='capacity'&&priority?'minutes':'visits';
  const label=shift?'Doctor-slots':'Staffing option / doctors';
- if(r.format==='scatter')return {visual:{kind:'cost',format:'scatter',title:'Cost versus shortfall',source,unit:'visits',categoryLabel:label,rows:shown.map(o=>({label:o.label,value:o.shortfall,secondary:o.cost})),primaryLabel:'Shortfall',secondaryLabel:'Additional cost (VND)'},notes};
+ if(r.format==='scatter')return {visual:{kind:'cost',format:'scatter',title:'Cost versus shortfall',source,unit:'visits',categoryLabel:label,rows:shown.map(o=>({label:o.label,value:o.shortfall,secondary:o.cost})),primaryLabel:'Shortfall',secondaryLabel:'Additional cost (VND)'},notes,state:effectiveState};
  if(r.format==='radar'){
   const axes=['Demand coverage','Cost efficiency','Capacity','Staffing efficiency'];const maxCost=Math.max(1,...options.map(o=>o.cost)),maxCap=Math.max(1,...options.map(o=>o.capacity));
   const series=shown.slice(0,5).map(o=>({label:o.label,values:[100*(1-Math.min(1,o.shortfall/Math.max(1,demand))),100*(1-o.cost/maxCost),100*o.capacity/maxCap,100*(1-(priority?o.hours:o.doctors)/Math.max(1,...options.map(x=>priority?x.hours:x.doctors)))]}));
   notes.push('Radar uses relative 0–100 scores across the evaluated option set; only up to five series are shown for readability.');
-  return {visual:{kind,format:'radar',title:'Normalized option comparison',source,unit:'%',rows:[],radar:{axes,series}},notes};
+  return {visual:{kind,format:'radar',title:'Normalized option comparison',source,categoryLabel:label,unit:'%',rows:[],radar:{axes,series}},notes,state:effectiveState};
  }
- return {visual:{kind,format:r.format,title:metric==='cost'?'Staffing cost comparison':metric==='shortfall'?'Unmet demand by staffing option':metric==='utilization'?'Utilization comparison':metric==='staff-hours'?'Staff hours comparison':'Capacity versus demand',source,categoryLabel:label,unit,rows:shown.map(o=>({label:o.label,value:value(o)})),...(metric==='capacity'?{reference,referenceLabel:priority?'Workload demand':'Demand'}:{})},notes};
+ return {visual:{kind,format:r.format,title:metric==='cost'?'Staffing cost comparison':metric==='shortfall'?'Unmet demand by staffing option':metric==='utilization'?'Utilization comparison':metric==='staff-hours'?'Staff hours comparison':'Capacity versus demand',source,categoryLabel:label,unit,rows:shown.map(o=>({label:o.label,value:value(o)})),...(metric==='capacity'?{reference,referenceLabel:priority?'Workload demand':'Demand'}:{})},notes,state:effectiveState};
 }
