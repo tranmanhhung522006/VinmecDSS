@@ -56,7 +56,7 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   a.urgentMinutes=check(Math.ceil(base.urgentMinutes/(1+r.productivityPercent/100)),a.routineMinutes,240,'Priority minutes');
   a.extraDoctorCost=check(pct(base.extraDoctorCost,r.costPercent),0,100000000,'Cost per extra doctor');
   if(r.windowIndex>=a.windows.length)throw Error('Select a valid time window.');
-  const selected=a.windows.map((w,i)=>r.windowIndex<0||i===r.windowIndex?i:-1).filter(i=>i>=0);
+  const selected=a.windows.map((_,i)=>r.windowIndex<0||i===r.windowIndex?i:-1).filter(i=>i>=0);
   const weights=selected.flatMap(i=>[base.windows[i].routine,base.windows[i].urgent]);
   const newCounts=r.absoluteDemand!==null?distribute(check(r.absoluteDemand,0,100000,'Projected demand'),weights):weights.map(v=>pct(v,r.demandPercent));
   selected.forEach((i,j)=>{a.windows[i].routine=newCounts[j*2];a.windows[i].urgent=newCounts[j*2+1];});
@@ -69,7 +69,7 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
    return {visual:{kind:'shortfall',format:'heatmap',title:'Decision robustness · 25 cases',source,unit:'visits',rows:[],heatmap:result.cases.map(z=>({x:z.productivityDelta,y:z.demandDelta,value:z.baseline.plannedShortfall,critical:z.baseline.urgentShortfall>0||!z.baseline.reserveFeasible,reserveDeficit:!z.baseline.reserveFeasible}))},notes:[...notes,'Fixed original allocation for these assumptions; each cell is unmet visits. Red indicates priority shortfall or reserve deficit.']};
   }
   const result=await request<Priority>('/public/priority-plan','POST',a);
-  const toOpt=(o:Priority['options'][number],i:number):Opt=>({label:String(shift?o.doctorSlots:o.doctors),doctors:o.doctors,capacity:o.capacity,cost:o.addedCostVnd,shortfall:o.plannedShortfall,score:-i,utilization:o.capacity?100*(o.capacity-Math.max(0,o.capacity-o.workload))/o.capacity:0,hours:o.staffMinutes/60,reserve:a.reserveDoctors,covered:!o.plannedShortfall&&result.reserveFeasible,urgent:o.urgentShortfall,routine:o.routineShortfall});
+  const toOpt=(o:Priority['options'][number],i:number):Opt=>({label:String(shift?o.doctorSlots:o.doctors),doctors:o.doctors,capacity:o.capacity,cost:o.addedCostVnd,shortfall:o.plannedShortfall,score:-i,utilization:o.capacity?100*o.workload/o.capacity:0,hours:o.staffMinutes/60,reserve:a.reserveDoctors,covered:!o.plannedShortfall&&result.reserveFeasible,urgent:o.urgentShortfall,routine:o.routineShortfall});
   options=result.options.map(toOpt);rec=toOpt(result.recommended,0);
   if(!result.reserveFeasible)notes.push('Required reserve coverage is infeasible; these options cannot be approved.');
   if(r.expand&&r.count!==null&&r.count>options.length)notes.push('Priority options remain subject to staffing, reserve, room and duty constraints; resources are not automatically expanded. Specify doctors and rooms explicitly.');
@@ -104,8 +104,8 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
  const label=shift?'Doctor-slots':'Staffing option / doctors';
  if(r.format==='scatter')return {visual:{kind:'cost',format:'scatter',title:'Cost versus shortfall',source,unit:'visits',categoryLabel:label,rows:shown.map(o=>({label:o.label,value:o.shortfall,secondary:o.cost})),primaryLabel:'Shortfall',secondaryLabel:'Additional cost (VND)'},notes};
  if(r.format==='radar'){
-  const axes=['Demand coverage','Cost efficiency','Capacity','Low shortage'];const maxCost=Math.max(1,...options.map(o=>o.cost)),maxCap=Math.max(1,...options.map(o=>o.capacity));
-  const series=shown.slice(0,5).map(o=>({label:o.label,values:[100*(1-Math.min(1,o.shortfall/Math.max(1,demand))),100*(1-o.cost/maxCost),100*o.capacity/maxCap,100*(1-Math.min(1,o.shortfall/Math.max(1,...options.map(x=>x.shortfall))))]}));
+  const axes=['Demand coverage','Cost efficiency','Capacity','Staffing efficiency'];const maxCost=Math.max(1,...options.map(o=>o.cost)),maxCap=Math.max(1,...options.map(o=>o.capacity));
+  const series=shown.slice(0,5).map(o=>({label:o.label,values:[100*(1-Math.min(1,o.shortfall/Math.max(1,demand))),100*(1-o.cost/maxCost),100*o.capacity/maxCap,100*(1-(priority?o.hours:o.doctors)/Math.max(1,...options.map(x=>priority?x.hours:x.doctors)))]}));
   notes.push('Radar uses relative 0–100 scores across the evaluated option set; only up to five series are shown for readability.');
   return {visual:{kind,format:'radar',title:'Normalized option comparison',source,unit:'%',rows:[],radar:{axes,series}},notes};
  }
