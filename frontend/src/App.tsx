@@ -210,7 +210,7 @@ export default function App(){
         try{
           const output=await buildChart(spec,{aggregate:resultStale?null:selected,daily:calculatedPlans.current.daily,shift:calculatedPlans.current.shift,history:summary?.daily??[],forecast});
           if(expected!==revision.current)return;
-          setChartState(spec);
+          setChartState(output.state??spec);
           setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:output.notes.join('\n'),visual:output.visual}]);
         }catch(e){
           if(expected!==revision.current)return;
