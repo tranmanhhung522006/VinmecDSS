@@ -598,7 +598,19 @@ const vi: Record<string,string> = {
   "Roster shown in matrix": "Phương án hiển thị trong ma trận",
   "Demand / Productivity": "Nhu cầu / Năng suất",
   "Cells show total unmet visits. Green: all demand and reserves covered; amber: routine shortage; red: urgent shortage or reserve deficit. * indicates reserve deficit. Candidate is a stress-tested alternative, not a guaranteed optimal robust plan.": "Ô hiển thị tổng lượt khám chưa đáp ứng. Xanh: đủ công suất và dự phòng; vàng: thiếu lượt thường; đỏ: thiếu lượt ưu tiên hoặc dự phòng. Dấu * là thiếu dự phòng. Phương án bất lợi đã được kiểm thử, không bảo đảm tối ưu bền vững toàn cục.",
-  "Analysis failed": "Phân tích thất bại"
+  "Analysis failed": "Phân tích thất bại",
+  "Reset to baseline": "Khôi phục giả định gốc",
+  "Updating model results…": "Đang tính lại kết quả mô hình…",
+  "Results updated": "Đã cập nhật kết quả",
+  "Retry": "Thử lại",
+  "Drag a slider. The preview updates immediately; the backend recalculates the recommendation after you stop moving it.": "Kéo thanh trượt để xem nhu cầu và nguồn lực thay đổi ngay. Hệ thống tính lại phương án sau khi bạn ngừng kéo.",
+  "Stress-tested plan": "Phương án chịu tải cao",
+  "Evaluate five demand levels and 25 demand/productivity combinations. Cases are hypothetical, not probabilities.": "Đánh giá 5 mức nhu cầu và 25 tổ hợp nhu cầu/năng suất. Đây là các tình huống giả lập, không phải xác suất.",
+  "The stress-tested plan is calculated for demand +20% and productivity −20%, then both plans are held fixed across all 25 scenarios. Compare coverage, staffing hours and worst shortage before choosing.": "Phương án chịu tải cao được tính với nhu cầu tăng 20% và năng suất giảm 20%. Sau đó giữ nguyên nhân sự của từng phương án để kiểm thử cùng 25 tình huống. So sánh độ bao phủ, giờ công và thiếu hụt lớn nhất trước khi chọn.",
+  "The stress-tested plan covers more scenarios. Check its staffing hours and cost before choosing.": "Phương án chịu tải cao đáp ứng đủ nhiều tình huống hơn. Hãy kiểm tra giờ công và chi phí trước khi chọn.",
+  "The stress-tested plan reduces the worst shortage but does not cover more scenarios.": "Phương án chịu tải cao giảm mức thiếu hụt lớn nhất nhưng không tăng số tình huống đáp ứng đủ.",
+  "No improvement in covered scenarios or worst shortage is demonstrated. Review remaining shortages and reserve coverage before choosing.": "Chưa thấy cải thiện về số tình huống đáp ứng đủ hoặc mức thiếu hụt lớn nhất. Hãy kiểm tra thiếu hụt còn lại và dự phòng trước khi chọn.",
+  "Cells show total unmet visits. Green: all demand and reserves covered; amber: routine shortage; red: urgent shortage or reserve deficit. * indicates reserve deficit. The stress-tested plan is an alternative, not a guaranteed optimal robust plan.": "Ô hiển thị tổng lượt khám chưa đáp ứng. Xanh: đủ công suất và dự phòng; vàng: thiếu lượt thường; đỏ: thiếu lượt ưu tiên hoặc dự phòng. Dấu * là thiếu dự phòng. Phương án chịu tải cao là một lựa chọn, không bảo đảm tối ưu bền vững toàn cục."
 };
 let current: Language = 'en';
 try { if(localStorage.getItem('vietduc-language') === 'vi') current = 'vi'; } catch {}
