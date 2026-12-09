@@ -1,7 +1,7 @@
 import type {ChartFormat} from './chart.request';
 import type {AiAlternative,AiPreview} from './ai.types';
 export type VisualKind='capacity'|'cost'|'shortfall'|'demand'|'brief'|'shift';
-export type VisualData={kind:VisualKind;format?:ChartFormat;heatmap?:{x:number;y:number;value:number;critical:boolean;reserveDeficit:boolean}[];radar?:{axes:string[];series:{label:string;values:number[]}[]};title:string;source:string;categoryLabel?:string;unit:'visits'|'VND'|'doctors'|'minutes'|'hours'|'%';rows:{label:string;value:number;secondary?:number}[];secondaryLabel?:string;primaryLabel?:string;reference?:number;referenceLabel?:string;metrics?:{label:string;value:string}[]};
+export type VisualData={language?:'en'|'vi';kind:VisualKind;format?:ChartFormat;heatmap?:{x:number;y:number;value:number;critical:boolean;reserveDeficit:boolean}[];radar?:{axes:string[];series:{label:string;values:number[]}[]};title:string;source:string;categoryLabel?:string;unit:'visits'|'VND'|'doctors'|'minutes'|'hours'|'%';rows:{label:string;value:number;secondary?:number}[];secondaryLabel?:string;primaryLabel?:string;reference?:number;referenceLabel?:string;metrics?:{label:string;value:string}[]};
 export type VisualScenario={title:string;targetDay:string;baselineDemand:number;demand:number;alternatives:AiAlternative[];recommendation:{recommended:AiAlternative|null}};
 const normalized=(s:string)=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 export function visualIntent(question:string):VisualKind|null{

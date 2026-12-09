@@ -1,12 +1,13 @@
 import {useRef,useState} from 'react';
 import {Download,Image as ImageIcon} from 'lucide-react';
-import {tr} from '../lib/i18n';
+import {tr as uiTr,translateFor} from '../lib/i18n';
 import type {VisualData} from '../lib/ai.visuals';
 const fmt=(n:number)=>n.toLocaleString('en-GB');
 const short=(n:number)=>n>=1000000?(n/1000000).toLocaleString('en-GB',{maximumFractionDigits:2})+'m':n>=1000?(n/1000).toLocaleString('en-GB',{maximumFractionDigits:1})+'k':fmt(n);
 function save(url:string,name:string){const a=document.createElement('a');a.href=url;a.download=name;a.click();}
 import SpecialPlot from './SpecialPlot';
 export default function AiVisual({data}:{data:VisualData}){
+ const tr=(s:string)=>data.language?translateFor(s,data.language):uiTr(s);
  const svg=useRef<SVGSVGElement>(null),[error,setError]=useState('');
  const width=760,header=112,chartX=195,chartW=435,step=34;
  const special=['line','scatter','radar','heatmap'].includes(data.format??'');

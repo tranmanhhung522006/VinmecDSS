@@ -1,6 +1,21 @@
 import {useSyncExternalStore} from 'react';
 export type Language = 'en' | 'vi';
 const vi: Record<string,string> = {
+  "Analysis source":"Nguồn phân tích",
+  "Auto · Latest calculated plan":"Tự động · Kế hoạch vừa tính",
+  "Latest Daily Planning":"Kế hoạch ngày vừa tính",
+  "Latest Shift Allocation":"Phân ca vừa tính",
+  "Latest revised Shift Allocation":"Phân ca điều chỉnh vừa tính",
+  "Latest aggregate scenario":"Kịch bản tổng hợp vừa tính",
+  "Forecast / Visit History":"Dự báo / lịch sử lượt khám",
+  "Custom Scenario":"Kịch bản riêng",
+  "Selected source":"Nguồn đã chọn",
+  "Simulation context":"Giả định mô phỏng",
+  "Reset to original":"Về giả định gốc",
+  "Insert custom example":"Nhập ví dụ kịch bản riêng",
+  "Saved planning records could not be loaded.":"Không tải được kế hoạch đã lưu.",
+  "Reallocation":"Điều phối lại",
+  "Saved":"Đã lưu",
   "Aggregate forecast · Confirm specialty demand.": "Dự báo tổng · Xác nhận nhu cầu chuyên khoa.",
   "Daily plan transferred · Check demand and resources per shift.": "Đã chuyển kế hoạch ngày · Kiểm tra nhu cầu và nguồn lực từng ca.",
   "Model: Priority-aware Resource Planning": "Model: Priority-aware Resource Planning",
@@ -774,6 +789,7 @@ const listeners = new Set<() => void>();
 function subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
 export function useLanguage(){ return useSyncExternalStore(subscribe,()=>current,()=> 'en' as Language); }
 export function setLanguage(next: Language){ if(current===next)return; current=next; try{localStorage.setItem('vietduc-language',next)}catch{} document.documentElement.lang=next; listeners.forEach(fn=>fn()); }
-export function tr(text:string):string { return current==='vi' && Object.prototype.hasOwnProperty.call(vi,text) ? vi[text] : text.replace(/&amp;/g,'&'); }
+export function translateFor(text:string,language:Language):string { return language==='vi' && Object.prototype.hasOwnProperty.call(vi,text) ? vi[text] : text.replace(/&amp;/g,'&'); }
+export function tr(text:string):string {return translateFor(text,current);}
 export function LanguageSwitch(){const language=useLanguage();return <div className="vd-language-switch" role="group" aria-label={language==='vi'?'Ngôn ngữ':'Language'}><button type="button" lang="en" aria-label="English" aria-pressed={language==='en'} onClick={()=>setLanguage('en')}>EN</button><button type="button" lang="vi" aria-label="Tiếng Việt" aria-pressed={language==='vi'} onClick={()=>setLanguage('vi')}>VI</button></div>}
 export {vi};

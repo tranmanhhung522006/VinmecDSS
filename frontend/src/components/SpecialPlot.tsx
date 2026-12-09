@@ -1,8 +1,9 @@
-import {tr} from '../lib/i18n';
+import {tr as uiTr,translateFor} from '../lib/i18n';
 import type {VisualData} from '../lib/ai.visuals';
 const fmt=(n:number)=>n.toLocaleString('en-GB',{maximumFractionDigits:2});
 const short=(n:number)=>n>=1000000?fmt(n/1000000)+'m':n>=1000?fmt(n/1000)+'k':fmt(n);
 export default function SpecialPlot({data}:{data:VisualData}){
+ const tr=(s:string)=>data.language?translateFor(s,data.language):uiTr(s);
  const x0=82,y0=128,w=620,h=250,colors=['#367a4c','#b68739','#427da1','#a65b62','#7763a5'];
  if(data.format==='heatmap'){
   const levels=[-20,-10,0,10,20],x=210,y=140,cell=49;
