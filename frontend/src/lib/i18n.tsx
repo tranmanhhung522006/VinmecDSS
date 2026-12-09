@@ -1,6 +1,22 @@
 import {useSyncExternalStore} from 'react';
 export type Language = 'en' | 'vi';
 const vi: Record<string,string> = {
+  "Rule-based preview": "Xem trước theo quy tắc",
+  "New conversation": "Hội thoại mới",
+  "Custom example": "Ví dụ kịch bản riêng",
+  "Required assumptions": "Thông số cần nhập",
+  "Demand chart": "Biểu đồ nhu cầu",
+  "Explain forecast": "Giải thích dự báo",
+  "Test demand +20%": "Mô phỏng nhu cầu +20%",
+  "Compare cost and capacity": "So sánh chi phí và năng lực",
+  "Staffing chart": "Biểu đồ nhân lực",
+  "Review risks": "Phân tích rủi ro",
+  "Productivity": "Năng suất",
+  "Enter explicit assumptions; no default productivity.": "Nhập bộ giả định riêng.",
+  "What would you like to analyze?": "Bạn muốn phân tích nội dung nào?",
+  "Analysis tools": "Công cụ phân tích",
+  "Suggested questions": "Câu hỏi gợi ý",
+  "EN / VI · Automatic response language": "EN / VI · Tự nhận diện ngôn ngữ",
   "Analysis source":"Nguồn phân tích",
   "Auto · Latest calculated plan":"Tự động · Kế hoạch vừa tính",
   "Latest Daily Planning":"Kế hoạch ngày vừa tính",
