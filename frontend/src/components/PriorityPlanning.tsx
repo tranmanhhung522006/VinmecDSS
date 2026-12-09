@@ -84,7 +84,7 @@ export default function PriorityPlanning({token,onSaved,forecast,mode,draft,onDr
  const p=result?.recommended;
  const dailyRequired=p&&result?.inputs.mode==='daily'?Math.ceil(p.workload/Math.floor(480*result.inputs.utilization/100)):null;
  const selectedWindow=p?.assignments[change.windowIndex];
- async function recalculate(){if(!result||!selectedWindow)return;setBusy(true);setError('');setRevised(null);setAdvice(null);try{setRevised(await request<Result>('/public/priority-plan','POST',{...result.inputs,event:change}));}catch(e){setError(e instanceof Error?e.message:'Reallocation failed');}finally{setBusy(false);}}
+ async function recalculate(){if(!result||!selectedWindow)return;setBusy(true);setError('');setRevised(null);setAdvice(null);try{const next=await request<Result>('/public/priority-plan','POST',{...result.inputs,event:change});setRevised(next);onCalculated?.(next.inputs);}catch(e){setError(e instanceof Error?e.message:'Reallocation failed');}finally{setBusy(false);}}
  return <div className="vd-planner">
   <section className="vd-intro"><div><span className="vd-kicker">{mode==='daily'?tr('STEP 2 · PLAN'):tr('STEP 3 · ALLOCATE')}</span><h2>{mode==='daily'?tr("Daily Planning"):tr("Shift Allocation")}</h2><p>{mode==='daily'?tr("Model: Priority-aware Resource Planning"):tr("Algorithm: Integral Max-flow")}</p></div><ShieldCheck size={34}/></section>
 
