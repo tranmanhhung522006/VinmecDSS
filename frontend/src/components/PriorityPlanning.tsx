@@ -71,7 +71,7 @@ export default function PriorityPlanning({token,onSaved,forecast,mode,draft,onDr
  }
  function resetSample(){
   const sample=mode==='daily'?initial:toShift(initial);
-  patch(sample);setDailyTotal(initial.windows[0].routine+initial.windows[0].urgent);setRoutineRate(nominalVisits(sample.routineMinutes));setUrgentRate(nominalVisits(sample.urgentMinutes));setDemandSource('manual');setEvidence(null);setLoadedDate('');setTransferNote(undefined);
+  setInput(sample);setConfirmed(false);setResult(null);setRevised(null);setAdvice(null);setError('');setStatus('');setEventOpen(false);setDailyTotal(initial.windows[0].routine+initial.windows[0].urgent);setRoutineRate(nominalVisits(sample.routineMinutes));setUrgentRate(nominalVisits(sample.urgentMinutes));setDemandSource('manual');setEvidence(null);setLoadedDate('');setTransferNote(undefined);
  }
  function setDailyDemand(total:number,urgent:number){
   setDailyTotal(total);
