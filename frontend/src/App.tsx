@@ -146,7 +146,7 @@ export default function App(){
     return ()=>{active=false};
   },[tab,token]);
   async function doAction(action:(expected:number)=>Promise<void>){const expected=revision.current;setError('');setNotice('');setBusy(true);try{await action(expected)}catch(e){if(expected!==revision.current)return;if(e instanceof ApiError&&e.status===401){switchAccount()}else setError(e instanceof Error?e.message:'Action failed.')}finally{if(expected===revision.current)setBusy(false)}}
-  function continueToDaily(){if(!allowedTabs.includes('capacity')||!forecastReady||!targetDay||!Number.isInteger(projectedDemand)||projectedDemand<0||projectedDemand>100000)return;planningDrafts.current.daily=forecastPlanningDraft(projectedDemand,targetDay,planningDrafts.current.daily);delete planningDrafts.current.shift;delete calculatedPlans.current.daily;delete calculatedPlans.current.shift;setChartState(null);navigate('capacity');}
+  function continueToDaily(){if(!allowedTabs.includes('capacity')||!forecastReady||!targetDay||!Number.isInteger(projectedDemand)||projectedDemand<0||projectedDemand>100000)return;planningDrafts.current.daily=forecastPlanningDraft(projectedDemand,targetDay,planningDrafts.current.daily);delete planningDrafts.current.shift;delete calculatedPlans.current.daily;delete calculatedPlans.current.shift;setAiSelection('auto');setAiSimulation(null);setAiMessages([]);setChartState(null);navigate('capacity');}
   function navigate(t:Tab){if(!allowedTabs.includes(t))return;setTab(t);setSidebarOpen(false);}
   // Automatic forecast uses the existing read-only API, never creates ForecastRun rows.
   // Ignore late responses when the date, source, history or active session changes.
@@ -200,8 +200,9 @@ export default function App(){
   async function selectScenario(s:Scenario){await doAction(async expected=>{const result=await request<Scenario>('/scenarios/'+s.id,'GET',undefined,token);if(expected!==revision.current)return;setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));setTab('scenario')});}
   const currentAggregate=resultStale?null:selected;
   const aggregateSource=(s:Scenario):CopilotSource=>({kind:'aggregate',input:{demand:s.demand,assumptions:s.assumptions}});
-  const latestKind:ChartSource=lastChartSource.current==='aggregate'&& !currentAggregate
-    ?calculatedPlans.current.shift?'shift':calculatedPlans.current.daily?'daily':'history':lastChartSource.current;
+  const remembered=lastChartSource.current;
+  const latestKind:ChartSource=(remembered==='aggregate'&&!currentAggregate||remembered==='daily'&&!calculatedPlans.current.daily||remembered==='shift'&&!calculatedPlans.current.shift)
+    ?calculatedPlans.current.shift?'shift':calculatedPlans.current.daily?'daily':currentAggregate?'aggregate':'history':remembered;
   function sourceFor(key:string):CopilotSource|null{
     if(key==='auto')key=latestKind;
     if(key==='custom')return {kind:'custom'};
