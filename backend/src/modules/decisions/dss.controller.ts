@@ -22,7 +22,7 @@ export class DssController {
     // Count attempts, including model errors, so rejected model outputs cannot consume unlimited paid calls.
     const total=this.requestCounters.get(dailyKey)??0;
     const perScenario=this.requestCounters.get(scenarioKey)??0;
-    if(total>=this.dailyAiLimit()||perScenario>=6)return false;
+    if(total>=this.dailyAiLimit()||(!scenarioId.startsWith('copilot:')&&perScenario>=6))return false;
     this.requestCounters.set(dailyKey,total+1);this.requestCounters.set(scenarioKey,perScenario+1);
     if(this.requestCounters.size>500){
       for(const key of this.requestCounters.keys())if(!key.includes(day))this.requestCounters.delete(key);
