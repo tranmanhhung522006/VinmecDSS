@@ -49,11 +49,20 @@ export function localCommand(question:string):Command|null{
  if(c.routineRate===undefined&&c.urgentRate===undefined&&c.routineMinutes===undefined&&c.urgentMinutes===undefined)set('routineRate',/(\d+)\s*(?:visits|luot(?: kham)?)\s*(?:\/|per|moi)\s*(?:doctor|bac si|ngay|day|8h)\b/);
  if(c.routineRate===undefined&&c.total===undefined)set('routineRate',/(?:moi bac si kham|each doctor (?:sees|can see)|doctor can see)\s*(\d+)\s*(?:visits|luot)\b/);
  if(c.availableDoctors===undefined){const m=q.match(/(them|bot|add|remove|giam|tang)\s*(\d+)\s*(?:doctors?|bac si)\b/);if(m)c.doctorDelta=Number(m[2])*(/bot|remove|giam/.test(m[1])?-1:1);}
+ set('referenceDoctors',/(?:reference doctors|reference staffing|bac si tham chieu|nhan luc tham chieu)\s*(?:=|:|to|la|thanh)?\s*(\d+)/);
+ set('extraDoctorCost',/(?:extra cost|extra doctor cost|chi phi tang them|chi phi bo sung)\s*(?:=|:|to|la|thanh)?\s*(\d+)/);
+ set('reserveRequired',/(?:minimum reserve|reserve required|du phong toi thieu)\s*(?:=|:|to|la|thanh)?\s*(\d+)/);
+ set('qualifiedDoctors',/(?:qualified doctors|bac si du chuyen mon)\s*(?:=|:|to|la|thanh)?\s*(\d+)/);
+ const absent=q.match(/(\d+)\s*(?:doctors?|bac si)\s*(?:absent|unavailable|vang mat)/);
+ if(absent)c.absenceDelta=Number(absent[1]);
+ // Explicit duration or a stated total takes precedence over ambiguous visit counts.
+ if(c.routineMinutes!==undefined)delete c.routineRate;
+ if(c.urgentMinutes!==undefined||c.urgent!==undefined&&!/\b(?:urgent rate|priority rate|dinh muc uu tien)\b/.test(q))delete c.urgentRate;
  const win=q.match(/\b(?:ca|window|shift)\s*([123])\b/);if(win)c.windowIndex=Number(win[1])-1;
  const rates=q.match(/(?:so sanh|compare)[^\d]{0,40}(\d+(?:\s*(?:,|\/|;|and|va)\s*\d+){1,11})\s*(?:visits|luot)/);
  if(rates)c.rates=rates[1].match(/\d+/g)!.map(Number);
  // Do not interpret a rate as a demand total or number of doctors.
- if(c.routineRate!==undefined&&c.total!==undefined&&/\b(?:per doctor|moi bac si|\/bac si)\b/.test(q))delete c.total;
+ if(c.routineRate!==undefined&&c.total!==undefined&&/\b(?:per doctor|moi bac si|\/bac si)\b/.test(q)&&!/\b(?:total|tong|demand|nhu cau)\b/.test(q))delete c.total;
  if(Object.keys(c).some(k=>k!=='action'&&k!=='windowIndex'))return c;
  return null;
 }
@@ -109,10 +118,11 @@ function custom(c:Command):TimeInput{
 }
 export function executeCopilot(source:Source,c:Command){
  if(c.action==='clarify')throw Error('CLARIFY');
+ if(c.action==='explain'||c.action==='reset')c={action:c.action};
  if(source.kind==='custom')source={kind:'priority',input:custom(c)},c={action:'explain'};
  if(source.kind==='forecast'){if(c.action!=='explain'&&c.action!=='reset')throw Error('FORECAST_ONLY');return {next:source,evidence:{forecast:source.input},summary:{demand:source.input.predictedVisits},comparison:[]};}
  if(source.kind==='aggregate'){
- if(c.action==='robustness'||c.action==='reallocate'||c.urgent!==undefined||c.urgentMinutes!==undefined||c.urgentRate!==undefined||c.reserveDoctors!==undefined||c.utilization!==undefined)throw Error('PRIORITY_REQUIRED');
+ if(c.action==='robustness'||c.action==='reallocate'||['urgent','urgentPercent','urgentMinutes','urgentRate','reserveDoctors','utilization','qualifiedDoctors','reserveRequired','absenceDelta','windowIndex'].some(k=>c[k as NumericKey]!==undefined))throw Error('PRIORITY_REQUIRED');
  const base=source.input, a={...base.assumptions};
  const demand=c.total??Math.round(base.demand*(1+integer(c.demandPercent??0,-50,100,'Demand change')/100));
  a.availableDoctors=c.availableDoctors??a.availableDoctors+(c.doctorDelta??0);a.rooms=c.rooms??a.rooms+(c.roomDelta??0);
