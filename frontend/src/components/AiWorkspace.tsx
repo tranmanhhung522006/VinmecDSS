@@ -80,9 +80,9 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
         <div><small>{tr("CURRENT SCENARIO")}</small><strong>{selected.title}</strong><span>{selected.targetDay.slice(0,10)}</span></div>
         <div><small>{tr("ORIGINAL DEMAND")}</small><strong>{vn(selected.demand)} {tr("visits")}</strong></div>
         <div><small>{tr("CURRENT OPTION")}</small><strong>{chosen?chosen.doctors+' doctors':tr("Infeasible")}</strong><span>{chosen?'Capacity '+vn(chosen.capacity)+' visits':tr("Review resources")}</span></div>
-      </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>{tr("No scenario selected.")}</strong><p>{tr("Calculate a scenario or planning result, or use available history for charts.")}</p></div><button type="button" className="primary" onClick={onScenario}>{tr("Create scenario")} <ArrowRight size={15}/></button></div>}
-      {previewOnly&&<p className="muted">{tr("Charts and hypothetical calculations work without saving. Save the aggregate scenario for conversational AI advice.")}</p>}
-      {visitor&&<div className="ai-guest-note"><UserRound size={17}/><span>{tr("Public preview uses rules. Sign in to access AI.")}</span><button type="button" className="secondary" onClick={onLogin}>{tr("Sign in")}</button></div>}
+      </div>:<div className="ai-empty-case"><BrainCircuit size={31}/><div><strong>{tr("No scenario selected.")}</strong><p>{tr("Calculate a plan or select chart data.")}</p></div><button type="button" className="primary" onClick={onScenario}>{tr("Create scenario")} <ArrowRight size={15}/></button></div>}
+      {previewOnly&&<p className="muted">{tr("Save aggregate scenario for AI conversation; charts need no save.")}</p>}
+      {visitor&&<div className="ai-guest-note"><UserRound size={17}/><span>{tr("Rule-based preview · Sign in for AI.")}</span><button type="button" className="secondary" onClick={onLogin}>{tr("Sign in")}</button></div>}
       {available&&<>
         <div className="ai-conversation" aria-live="polite" aria-label={tr("AI analysis conversation")}>
           {!messages.length&&<div className="ai-conversation-empty"><BrainCircuit size={23}/><p>{tr("No conversation yet")}</p></div>}
@@ -101,7 +101,7 @@ export default function AiWorkspace({scenarios,selected,messages,status,visitor,
           </article>)}
         </div>
         <label className="field">{tr("Next question")}<textarea value={question} rows={3} maxLength={600} onChange={e=>onQuestion(e.target.value)} placeholder={tr("Ask for a chart, infographic, risk or demand changes...")}/></label>
-        <div className="ai-chart-context"><strong>{tr("Chart context")}</strong><div className="ai-question-row">{(Object.keys(chartSources) as ChartSource[]).filter(k=>chartSources[k]).map(k=><button key={k} type="button" className="ai-prompt" onClick={()=>onQuestion("Create a chart from "+sourceNames[k])}>{tr(sourceNames[k])}</button>)}</div>{chartState&&<p className="tiny muted">{tr("Last chart")}: {tr(sourceNames[chartState.source])} · {tr(chartState.format)} · {tr(chartState.metric)}{chartState.count!==null?" · "+chartState.count+" "+tr("options"):""}. {tr("Follow-up chart requests retain prior assumptions.")}</p>}</div>
+        <div className="ai-chart-context"><strong>{tr("Chart context")}</strong><div className="ai-question-row">{(Object.keys(chartSources) as ChartSource[]).filter(k=>chartSources[k]).map(k=><button key={k} type="button" className="ai-prompt" onClick={()=>onQuestion("Create a chart from "+sourceNames[k])}>{tr(sourceNames[k])}</button>)}</div>{chartState&&<p className="tiny muted">{tr("Last chart")}: {tr(sourceNames[chartState.source])} · {tr(chartState.format)} · {tr(chartState.metric)}{chartState.count!==null?" · "+chartState.count+" "+tr("options"):""}. {tr("Assumptions retained.")}</p>}</div>
         <div className="ai-question-row">{presetQuestions.map(q=><button key={q} type="button" className="ai-prompt" onClick={()=>onQuestion(q)}>{tr(q)}</button>)}</div>
         <div className="ai-input-actions"><button type="button" className="primary" disabled={busy||question.trim().length<4||((previewOnly||!selected)&&!isChart)} onClick={onAnalyze}>
           {busy?<Clock3 size={15}/>:<Send size={15}/>} {busy?tr("Analyzing…"):visitor?tr("View explanation"):tr("Send question")}</button>
