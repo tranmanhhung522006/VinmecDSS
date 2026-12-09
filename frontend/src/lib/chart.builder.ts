@@ -13,8 +13,10 @@ const pct=(n:number,p:number)=>Math.round(n*(1+p/100));
 const number=(n:number)=>n.toLocaleString('en-GB');
 const changed=(r:ChartRequest)=>r.demandPercent!==0||r.absoluteDemand!==null||r.doctors!==null||r.doctorDelta!==0||r.rooms!==null||r.roomDelta!==0||r.productivityPercent!==0||r.costPercent!==0;
 function distribute(total:number,weights:number[]){const sum=weights.reduce((a,b)=>a+b,0);const raw=weights.map(w=>sum?total*w/sum:total/weights.length);const rounded=raw.map(Math.floor);let left=total-rounded.reduce((a,b)=>a+b,0);const order=raw.map((v,i)=>({i,r:v-rounded[i]})).sort((a,b)=>b.r-a.r);for(const {i} of order){if(left--<=0)break;rounded[i]++;}return rounded;}
-export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:VisualData;notes:string[];state?:ChartRequest}>{
+export async function buildChart(r:ChartRequest,c:ChartContext,language:'en'|'vi'='en'):Promise<{visual:VisualData;notes:string[];state?:ChartRequest}>{
  const notes:string[]=[];
+ const vi=language==='vi';
+ const say=(en:string,vn:string)=>vi?vn:en;
  if(r.count!==null)check(r.count,1,100,'Number of options');
  if(!Number.isFinite(r.demandPercent)||r.demandPercent< -50||r.demandPercent>100||!Number.isFinite(r.productivityPercent)||r.productivityPercent< -20||r.productivityPercent>20||!Number.isFinite(r.costPercent)||r.costPercent< -50||r.costPercent>100)throw Error('Use demand and cost changes between -50% and +100%, and productivity between -20% and +20%.');
  if(r.source==='history'){
@@ -23,7 +25,7 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   const rows=c.history.map(h=>({label:h.day.slice(0,10),value:h.visits}));
   if(c.forecast&&!c.history.some(h=>h.day.slice(0,10)===c.forecast!.targetDay))rows.push({label:c.forecast.targetDay+' (forecast)',value:c.forecast.predictedVisits});
   rows.sort((a,b)=>a.label.localeCompare(b.label));
-  return {visual:{kind:'demand',format:r.format==='bar'?'bar':'line',title:'Recorded visits and forecast',source:'Visit History · Synthetic data',unit:'visits',categoryLabel:'Date',rows},notes:['Recorded visits are synthetic. The forecast point is included only when a forecast is available.']};
+  return {visual:{kind:'demand',format:r.format==='bar'?'bar':'line',title:'Recorded visits and forecast',source:'Visit History · Synthetic data',unit:'visits',categoryLabel:'Date',rows},notes:[say('Synthetic visit history; forecast included when available.','Lịch sử giả lập; có điểm dự báo nếu dữ liệu sẵn sàng.')]};
  }
  let effectiveState:ChartRequest|undefined;
  let options:Opt[]=[],source='',demand=0,reference=0,rec:Opt|undefined,priority=false,shift=false,actual=0,expanded=false;
@@ -39,17 +41,25 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   a.extraDoctorCost=check(pct(a.extraDoctorCost,r.costPercent),0,100000000,'Cost per extra doctor');
   if(r.expand&&r.count!==null&&!r.coveredOnly){
    const end=check(a.currentDoctors+r.count-1,a.currentDoctors,100,'Requested staffing range');
-   if(end>Math.min(a.availableDoctors,a.rooms)){a.availableDoctors=Math.max(a.availableDoctors,end);a.rooms=Math.max(a.rooms,end);expanded=true;effectiveState={...r,doctors:a.availableDoctors,rooms:a.rooms,doctorDelta:0,roomDelta:0,expand:false};notes.push('Expanded simulation: available doctors and rooms increased to '+a.availableDoctors+' / '+a.rooms+'. Original limit: '+originalLimit+'. No real resources were added.');}
+   if(end>Math.min(a.availableDoctors,a.rooms)){a.availableDoctors=Math.max(a.availableDoctors,end);a.rooms=Math.max(a.rooms,end);expanded=true;effectiveState={...r,doctors:a.availableDoctors,rooms:a.rooms,doctorDelta:0,roomDelta:0,expand:false};notes.push(say('Expanded simulation: available doctors / rooms '+a.availableDoctors+' / '+a.rooms+' (original limit '+originalLimit+').','Mô phỏng mở rộng: bác sĩ / phòng '+a.availableDoctors+' / '+a.rooms+' (giới hạn gốc '+originalLimit+').'));}
   }
   demand=check(r.absoluteDemand??pct(base.demand,r.demandPercent),0,100000,'Projected demand');reference=demand;
   const result=await request<Aggregate>('/public/evaluate','POST',{title:base.title.slice(0,100),targetDay:base.targetDay.slice(0,10),baselineDemand:demand,growthPercent:0,...a});
   const toOpt=(o:Aggregate['alternatives'][number]):Opt=>({label:String(o.doctors),doctors:o.doctors,capacity:o.capacity,cost:o.addedCostVnd,shortfall:o.gap,score:o.score,utilization:o.utilizationPercent,hours:0,reserve:0,covered:o.servesDemand});
   options=result.alternatives.filter(o=>o.eligible).map(toOpt);rec=options.find(o=>o.doctors===result.recommendation.recommended?.doctors);
   source='Aggregate · '+base.targetDay.slice(0,10)+' · '+(expanded?'Expanded simulation':changed(r)?'What-if':'Original assumptions');
-  notes.push('Aggregate assumptions: '+number(demand)+' visits; '+a.currentDoctors+' reference doctors, '+a.availableDoctors+' available, '+a.rooms+' rooms; '+a.visitsPerDoctor+' visits per doctor; '+number(a.extraDoctorCost)+' VND per extra doctor.');
+  notes.push(say('Aggregate: '+number(demand)+' visits; '+a.availableDoctors+' doctors, '+a.rooms+' rooms; '+a.visitsPerDoctor+' visits/doctor; '+number(a.extraDoctorCost)+' ₫/extra doctor.','Tổng hợp: '+number(demand)+' lượt; '+a.availableDoctors+' bác sĩ, '+a.rooms+' phòng; '+a.visitsPerDoctor+' lượt/BS; '+number(a.extraDoctorCost)+' ₫/BS bổ sung.'));
  }else{
   priority=true;shift=r.source==='shift';const base=shift?c.shift:c.daily;
   if(!base)throw Error(shift?'Calculate a Shift Allocation plan first.':'Calculate a Daily Planning plan first.');
+  if(base.event){
+   if(changed(r)||r.format==='heatmap'||r.count!==null)throw Error('Select the original shift plan for new assumptions or option comparisons.');
+   const plan=await request<{reallocation?:{before:{doctors:number;urgentShortfall:number;routineShortfall:number;capacity:number};afterDiversion:{doctors:number;urgentShortfall:number;routineShortfall:number;capacity:number};after:{doctors:number;urgentShortfall:number;routineShortfall:number;capacity:number};reserveDeficit:number;additionalCostEstimate:number}}>('/public/priority-plan','POST',base);
+   const e=plan.reallocation;if(!e)throw Error('Reallocation result unavailable');
+   if(!['capacity','shortfall'].includes(r.metric))throw Error('Reallocation charts support remaining capacity and unmet visits.');
+   const rows=[e.before,e.afterDiversion,e.after].map((x,i)=>({label:(vi?['Trước biến động','Sau điều động','Sau tối ưu']:['Before change','After diversion','After reallocation'])[i],value:r.metric==='shortfall'?x.urgentShortfall+x.routineShortfall:r.metric==='capacity'?x.capacity:x.doctors}));
+   return {visual:{kind:r.metric==='shortfall'?'shortfall':r.metric==='capacity'?'capacity':'shift',format:'bar',title:vi?'So sánh điều phối lại':'Reallocation comparison',source:vi?'Phân ca điều chỉnh':'Revised Shift Allocation',categoryLabel:vi?'Giai đoạn':'Stage',unit:r.metric==='shortfall'?'visits':r.metric==='capacity'?'minutes':'doctors',rows,language},notes:[say('Remaining-window simulation. Reserve deficit: '+e.reserveDeficit+'; additional cost '+e.additionalCostEstimate+' ₫.','Mô phỏng phần ca còn lại. Thiếu dự phòng: '+e.reserveDeficit+'; chi phí tăng '+e.additionalCostEstimate+' ₫.')]};
+  }
   const a:Input={...base,event:undefined,windows:base.windows.map(w=>({...w}))};
   a.availableDoctors=check((r.doctors??base.availableDoctors)+r.doctorDelta,base.reserveDoctors,100,'Available doctors');
   a.qualifiedDoctors=Math.max(base.reserveDoctors,a.availableDoctors-(base.availableDoctors-base.qualifiedDoctors));
@@ -65,18 +75,18 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   a.windows=a.windows.map(w=>({...w,rooms:w.rooms===base.rooms?a.rooms:Math.min(w.rooms,a.rooms),unavailableDoctors:Math.min(w.unavailableDoctors,a.qualifiedDoctors-a.reserveDoctors)}));
   source=(shift?'Shift Allocation':'Daily Planning')+' · '+(a.targetDate??'')+' · '+(changed(r)?'What-if':'Original assumptions');
   demand=a.windows.reduce((n,w)=>n+w.routine+w.urgent,0);reference=a.windows.reduce((n,w)=>n+w.routine*a.routineMinutes+w.urgent*a.urgentMinutes,0);
-  notes.push('Priority assumptions: '+number(demand)+' visits; '+a.availableDoctors+' available, '+a.reserveDoctors+' reserve, '+a.rooms+' rooms; '+a.routineMinutes+'/'+a.urgentMinutes+' minutes per visit; '+number(a.extraDoctorCost)+' VND per extra doctor-day.');
+  notes.push(say('Priority: '+number(demand)+' visits; '+a.availableDoctors+' available, '+a.reserveDoctors+' reserve, '+a.rooms+' rooms; '+a.routineMinutes+'/'+a.urgentMinutes+' min/visit; '+a.utilization+'% utilization.','Ưu tiên: '+number(demand)+' lượt; '+a.availableDoctors+' khả dụng, '+a.reserveDoctors+' dự phòng, '+a.rooms+' phòng; '+a.routineMinutes+'/'+a.urgentMinutes+' phút/lượt; hữu dụng '+a.utilization+'%.'));
   if(r.format==='heatmap'){
    const result=await request<Robust>('/public/priority-analysis','POST',{action:'robustness',input:a});
-   return {visual:{kind:'shortfall',format:'heatmap',title:'Decision robustness · 25 cases',source,unit:'visits',rows:[],heatmap:result.cases.map(z=>({x:z.productivityDelta,y:z.demandDelta,value:z.baseline.plannedShortfall,critical:z.baseline.urgentShortfall>0||!z.baseline.reserveFeasible,reserveDeficit:!z.baseline.reserveFeasible}))},state:effectiveState,notes:[...notes,'Fixed original allocation for these assumptions; each cell is unmet visits. Red indicates priority shortfall or reserve deficit.']};
+   return {visual:{kind:'shortfall',format:'heatmap',title:'Decision robustness · 25 cases',source,unit:'visits',rows:[],heatmap:result.cases.map(z=>({x:z.productivityDelta,y:z.demandDelta,value:z.baseline.plannedShortfall,critical:z.baseline.urgentShortfall>0||!z.baseline.reserveFeasible,reserveDeficit:!z.baseline.reserveFeasible}))},state:effectiveState,notes:[...notes,say('Fixed allocation; cells show unmet visits. Red: urgent shortage or reserve deficit.','Giữ nguyên phân bổ; ô thể hiện lượt thiếu. Đỏ: thiếu ưu tiên hoặc dự phòng.')]};
   }
   const result=await request<Priority>('/public/priority-plan','POST',a);
   const toOpt=(o:Priority['options'][number],i:number):Opt=>({label:String(shift?o.doctorSlots:o.doctors),doctors:o.doctors,capacity:o.capacity,cost:o.addedCostVnd,shortfall:o.plannedShortfall,score:-i,utilization:o.capacity?100*o.workload/o.capacity:0,hours:o.staffMinutes/60,reserve:a.reserveDoctors,covered:!o.plannedShortfall&&result.reserveFeasible,urgent:o.urgentShortfall,routine:o.routineShortfall});
   options=result.options.map(toOpt);rec=toOpt(result.recommended,0);
-  if(!result.reserveFeasible)notes.push('Required reserve coverage is infeasible; these options cannot be approved.');
-  if(r.expand&&r.count!==null&&r.count>options.length)notes.push('Priority options remain subject to staffing, reserve, room and duty constraints; resources are not automatically expanded. Specify doctors and rooms explicitly.');
+  if(!result.reserveFeasible)notes.push(say('Reserve requirement not met; approval blocked.','Không đủ dự phòng; chặn phê duyệt.'));
+  if(r.expand&&r.count!==null&&r.count>options.length)notes.push(say('Priority options remain within resource limits. Specify additional doctors or rooms explicitly.','Các phương án giữ giới hạn nguồn lực. Nhập rõ bác sĩ hoặc phòng bổ sung.'));
   if(r.format==='stacked'||r.metric==='reserve'){
-   if(!shift&&r.metric==='reserve')notes.push('Daily reserve count is the protected on-duty roster, not the total reserve pool.');
+   if(!shift&&r.metric==='reserve')notes.push(say('Reserve on duty, not the total reserve pool.','Dự phòng trực, không phải tổng nhóm dự phòng.'));
    const shortage=r.metric==='shortfall',visits=r.metric==='demand',staff=!shortage&&!visits;
    return {visual:{kind:shortage?'shortfall':staff?'shift':'demand',format:'stacked',title:shortage?'Unmet visits by priority':staff?'Doctors by time window':'Visits by priority',source,categoryLabel:'Time window',unit:staff?'doctors':'visits',primaryLabel:shortage?'Urgent unmet':staff?'Outpatient doctors':'Routine visits',secondaryLabel:shortage?'Routine unmet':staff?'Reserve on duty':'Urgent outpatient visits',rows:result.recommended.assignments.map(x=>({label:x.name,value:shortage?x.urgentShortfall:staff?x.doctors:x.routine,secondary:shortage?x.routineShortfall:staff?x.reserveIds.length:x.urgent}))},notes,state:effectiveState};
   }
@@ -98,8 +108,8 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
   const original=r.source==='aggregate'?c.aggregate!.demand:(shift?c.shift!:c.daily!).windows.reduce((n,w)=>n+w.routine+w.urgent,0);
   return {visual:{kind:'demand',format:r.format,title:'Demand comparison',source,unit:'visits',rows:[{label:'Original demand',value:original},{label:'Projected demand',value:demand}]},notes,state:effectiveState};
  }
- if(r.count!==null&&shown.length<r.count)notes.push('Requested '+r.count+' options; only '+shown.length+' match the current constraints and filters.');
- notes.push('Displaying '+(r.format==='radar'?Math.min(5,shown.length):shown.length)+' of '+actual+' evaluated options. All results are unsaved synthetic previews.');
+ if(r.count!==null&&shown.length<r.count)notes.push(say('Requested '+r.count+' options; '+shown.length+' match constraints.','Yêu cầu '+r.count+' phương án; '+shown.length+' thỏa ràng buộc.'));
+ notes.push(say('Showing '+(r.format==='radar'?Math.min(5,shown.length):shown.length)+'/'+actual+' options · Unsaved simulation.','Hiển thị '+(r.format==='radar'?Math.min(5,shown.length):shown.length)+'/'+actual+' phương án · Mô phỏng chưa lưu.'));
  const metric=r.metric,kind:VisualKind=metric==='cost'?'cost':metric==='shortfall'?'shortfall':'capacity';
  const value=(o:Opt)=>metric==='cost'?o.cost:metric==='shortfall'?o.shortfall:metric==='utilization'?o.utilization:metric==='staff-hours'?o.hours:o.capacity;
  const unit=metric==='cost'?'VND':metric==='staff-hours'?'hours':metric==='utilization'?'%':metric==='capacity'&&priority?'minutes':'visits';
@@ -108,7 +118,7 @@ export async function buildChart(r:ChartRequest,c:ChartContext):Promise<{visual:
  if(r.format==='radar'){
   const axes=['Demand coverage','Cost efficiency','Capacity','Staffing efficiency'];const maxCost=Math.max(1,...options.map(o=>o.cost)),maxCap=Math.max(1,...options.map(o=>o.capacity));
   const series=shown.slice(0,5).map(o=>({label:o.label,values:[100*(1-Math.min(1,o.shortfall/Math.max(1,demand))),100*(1-o.cost/maxCost),100*o.capacity/maxCap,100*(1-(priority?o.hours:o.doctors)/Math.max(1,...options.map(x=>priority?x.hours:x.doctors)))]}));
-  notes.push('Radar uses relative 0–100 scores across the evaluated option set; only up to five series are shown for readability.');
+  notes.push(say('Relative scores 0–100; up to five radar series.','Điểm tương đối 0–100; tối đa 5 đường radar.'));
   return {visual:{kind,format:'radar',title:'Normalized option comparison',source,categoryLabel:label,unit:'%',rows:[],radar:{axes,series}},notes,state:effectiveState};
  }
  return {visual:{kind,format:r.format,title:metric==='cost'?'Staffing cost comparison':metric==='shortfall'?'Unmet demand by staffing option':metric==='utilization'?'Utilization comparison':metric==='staff-hours'?'Staff hours comparison':'Capacity versus demand',source,categoryLabel:label,unit,rows:shown.map(o=>({label:o.label,value:value(o)})),...(metric==='capacity'?{reference,referenceLabel:priority?'Workload demand':'Demand'}:{})},notes,state:effectiveState};
