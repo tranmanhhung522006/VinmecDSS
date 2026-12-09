@@ -254,6 +254,12 @@ export default function App(){
     const history=summary?.daily??[];
     return {aggregate:agg,daily:source?.kind==='priority'&&source.input.mode==='daily'?source.input:calculatedPlans.current.daily,shift:source?.kind==='priority'&&source.input.mode==='shift'?source.input:calculatedPlans.current.shift,history,forecast:source?.kind==='forecast'?{targetDay:source.input.targetDay,predictedVisits:source.input.predictedVisits}:forecast};
   }
+  function retainChartContext(output:Awaited<ReturnType<typeof buildChart>>,spec:ChartRequest){
+    if(output.next){
+      if(JSON.stringify(output.next)!==JSON.stringify(activeAiSource))setAiSimulation(output.next);
+      setChartState({...output.state??spec,demandPercent:0,absoluteDemand:null,doctors:null,doctorDelta:0,rooms:null,roomDelta:0,productivityPercent:0,costPercent:0,windowIndex:-1,expand:false});
+    }else setChartState(output.state??spec);
+  }
   async function converseWithAi(){
     if(busy||question.trim().length<4)return;
     const prompt=question.trim(),lang=questionLanguage(prompt),vi=lang==='vi';
@@ -279,21 +285,21 @@ export default function App(){
           if(source?.kind==='custom')throw Error(vi?'Nhập giả định cho kịch bản riêng trước khi tạo biểu đồ.':'Create the custom scenario before generating a chart.');
           const output=await buildChart(spec,await chartContextFor(source),lang);
           if(expected!==revision.current)return;
-          setChartState(output.state??spec);add({text:output.notes.join('\n'),visual:{...output.visual,language:lang},language:lang});
+          retainChartContext(output,spec);add({text:output.notes.join('\n'),visual:{...output.visual,language:lang},language:lang});
         }else if(!source){
           add({text:vi?'Chọn kế hoạch đã tính hoặc đã lưu, hoặc chọn Custom Scenario.':'Select a calculated or saved plan, or choose Custom Scenario.',language:lang});
         }else{
           const history=aiMessages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,500)}));
           const result=await request<CopilotAnswer>(isVisitor?'/public/copilot':'/ai/plan-converse','POST',{source,question:prompt,history},token||undefined);
           if(expected!==revision.current)return;
-          if(result.next&&result.summary)setAiSimulation(result.next);
+          if(result.next&&result.summary&&JSON.stringify(result.next)!==JSON.stringify(source))setAiSimulation(result.next);
           setChartState(null);
           let visual:AiMessage['visual'];
           if(result.comparison.length){
             visual={kind:'shortfall',format:'bar',title:vi?'So sánh năng suất và thiếu hụt':'Productivity and shortage comparison',source:sourceDetails(result.next??source,lang),unit:'visits',categoryLabel:vi?'Lượt/BS/8h':'Visits/doctor/8h',rows:result.comparison.map(x=>({label:String(x.rate),value:x.shortfall})),language:lang};
           }else if(explicitChart&&result.next&&result.summary&&result.next.kind!=='forecast'&&result.next.kind!=='custom'){
             const spec={...(parsedChart??chartDefaults(chartSourceOf(result.next))),source:chartSourceOf(result.next),demandPercent:0,absoluteDemand:null,doctors:null,doctorDelta:0,rooms:null,roomDelta:0,productivityPercent:0,costPercent:0,windowIndex:-1};
-            const output=await buildChart(spec,await chartContextFor(result.next),lang);visual={...output.visual,language:lang};setChartState(output.state??spec);
+            const output=await buildChart(spec,await chartContextFor(result.next),lang);visual={...output.visual,language:lang};retainChartContext(output,spec);
           }
           if(expected!==revision.current)return;
           add({text:result.answer,visual,origin:result.source,language:result.language});
