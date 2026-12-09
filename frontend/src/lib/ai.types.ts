@@ -8,4 +8,4 @@ export type AiPreview={originalDemand:number;projectedDemand:number;originalDoct
 export type AiEvidence={currentDemand:number;originalRecommendation:AiAlternative|null;currentAssumptions:object;comparison:AiPreview|null;note:string};
 export type AiAnswer={source:'OPENAI'|'RULE_BASED_FALLBACK';reason:string;answer:string;warnings:string[];nextActions:string[];
   intent:AiIntent;intentSource:string;evidence:AiEvidence;disclaimer:string;cached:boolean};
-export type AiMessage={role:'user'|'assistant';text:string;response?:AiAnswer;visual?:VisualData;id:number};
+export type AiMessage={language?:'en'|'vi';origin?:'OPENAI'|'RULE_BASED_FALLBACK';role:'user'|'assistant';text:string;response?:AiAnswer;visual?:VisualData;id:number};
