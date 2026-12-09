@@ -1,5 +1,7 @@
 import {Controller,Get,Post,Body,BadRequestException,ServiceUnavailableException} from '@nestjs/common';
 import {Database} from '../../infrastructure/database';
+import {questionLanguage,localCommand,validateSource,executeCopilot,fallbackCopilot} from '../../ai.copilot';
+import {hasPotentialPatientIdentifiers} from '../../ai.workflow';
 import {ForecastDto,ScenarioDto,CapacityLabDto,ShiftAllocationDto} from '../../contracts/dto';
 import {parseDate} from '../../shared/request-context';
 import {compareAlternatives,computeDemand,forecastByWeekdayWithEvidence} from '../../dss.engine';
@@ -17,6 +19,20 @@ import {listVisitHistory} from '../visits/visit-history.service';
 export class PublicController {
   constructor(private db: Database) {}
   private async department(){const d=await this.db.department.findFirst();if(!d)throw new ServiceUnavailableException('Database not initialized');return d;}
+  @Post('copilot') copilot(@Body() raw:unknown){
+    const b=raw as {source?:unknown;question?:unknown};
+    if(!b||typeof b.question!=='string'||b.question.trim().length<4||b.question.length>600)throw new BadRequestException('Invalid question');
+    const lang=questionLanguage(b.question),vi=lang==='vi';
+    if(hasPotentialPatientIdentifiers(b.question))throw new BadRequestException('Do not enter patient identifiers.');
+    try{
+      const source=validateSource(b.source),command=localCommand(b.question);
+      const c=command??(source.kind==='custom'||/\b(if|suppose|set|increase|decrease|change|compare)\b|nếu|giả sử|tăng|giảm/i.test(b.question)?{action:'clarify' as const}:{action:'explain' as const});
+      const result=executeCopilot(source,c);
+      return {answer:fallbackCopilot(result,lang),language:lang,source:'RULE_BASED_FALLBACK',next:result.next,summary:result.summary,comparison:result.comparison,reason:'PUBLIC_PREVIEW'};
+    }catch(e){
+      return {answer:vi?'Chưa thể tính với thông số này. Nhập đầy đủ giả định hoặc đăng nhập để phân tích bằng AI.':'Unable to calculate. Specify complete assumptions or sign in for AI interpretation.',language:lang,source:'RULE_BASED_FALLBACK',next:null,summary:null,comparison:[],reason:'INVALID_INPUT'};
+    }
+  }
   @Post('priority-plan') priorityPlan(@Body() input:unknown){try{return optimizePriority(input);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid planning input');}}
   @Post('priority-analysis') priorityAnalysis(@Body() input:unknown){try{return analyzePriority(input);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Invalid priority analysis');}}
   @Get('model-catalog') modelCatalog(){return getModelCatalog();}
