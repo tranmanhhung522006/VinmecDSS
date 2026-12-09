@@ -1,6 +1,21 @@
 import {useSyncExternalStore} from 'react';
 export type Language = 'en' | 'vi';
 const vi: Record<string,string> = {
+  "Load demo example": "Nạp dữ liệu mẫu",
+  "The three windows are editable. Check that their total matches the daily demand before allocating.": "Có thể chỉnh nhu cầu từng ca. Kiểm tra tổng ba ca khớp nhu cầu ngày trước khi phân bổ.",
+  "3. Doctor productivity": "3. Năng suất bác sĩ",
+  "Choose how to enter productivity. Both methods use the same minute-based optimization engine.": "Chọn cách nhập năng suất. Cả hai cách sử dụng chung thuật toán tối ưu theo phút.",
+  "Productivity input method": "Cách nhập năng suất",
+  "Visits per doctor": "Lượt khám/bác sĩ",
+  "Minutes per visit": "Phút/lượt khám",
+  "Routine visits / doctor / 8h at 100%": "Lượt thường/bác sĩ/8 giờ (100% công suất)",
+  "Urgent visits / doctor / 8h at 100%": "Lượt ưu tiên/bác sĩ/8 giờ (100% công suất)",
+  "Nominal rates assume a full 8-hour day and one visit type. The engine converts them to whole minutes and applies utilization once. Rates may round down to a feasible whole-minute capacity.": "Định mức giả định 8 giờ làm việc và chỉ một loại lượt khám. Hệ thống quy đổi sang số phút nguyên và chỉ áp dụng tỷ lệ hữu dụng một lần. Định mức thực hiện có thể thấp hơn do làm tròn.",
+  "Effective routine-only capacity / doctor": "Năng lực thực tế nếu chỉ khám thường",
+  "Effective urgent-only capacity / doctor": "Năng lực thực tế nếu chỉ khám ưu tiên",
+  "minutes per visit": "phút/lượt",
+  "These are separate capacity estimates, not additive. Mixed demand shares the same doctor time.": "Hai năng lực này tính riêng, không cộng lại. Lượt khám thường và ưu tiên dùng chung thời gian bác sĩ.",
+  "Check productivity: priority visits cannot be faster than routine visits.": "Kiểm tra định mức hợp lệ: lượt ưu tiên không được nhanh hơn lượt thường.",
   "Demand transferred from Forecasting is an aggregate planning assumption, not a specialty forecast. Confirm the specialty total and urgent count before calculating.": "Nhu cầu chuyển từ dự báo là giả định tổng hợp, không phải dự báo riêng chuyên khoa. Xác nhận tổng lượt khám của chuyên khoa và số lượt ưu tiên trước khi tính.",
   "Confirm total demand, urgent visits and resources before calculating.": "Xác nhận tổng nhu cầu, lượt ưu tiên và nguồn lực trước khi tính.",
   "Total planned visits": "Tổng lượt khám dự kiến",
