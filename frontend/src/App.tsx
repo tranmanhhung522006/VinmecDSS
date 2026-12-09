@@ -9,9 +9,10 @@ import ModelCatalog from './components/ModelCatalog';
 import WorkflowGuide from './components/WorkflowGuide';
 import OperationsDashboard from './components/OperationsDashboard';
 import AiWorkspace from './components/AiWorkspace';
-import {chartCommand,type ChartRequest,type ChartSource} from './lib/chart.request';
-import {buildChart} from './lib/chart.builder';
-import type {AiMessage,AiAnswer} from './lib/ai.types';
+import {chartCommand,chartDefaults,type ChartRequest,type ChartSource} from './lib/chart.request';
+import {buildChart,type Aggregate} from './lib/chart.builder';
+import {questionLanguage,sourceDetails,type CopilotSource,type CopilotAnswer,type SavedStudy,type SourceOption} from './lib/copilot';
+import type {AiMessage} from './lib/ai.types';
 import {ApiError,request,loadSession,saveSession,clearSession,type StaffUser} from './lib/api';
 import {Activity,BarChart3,ClipboardCheck,FileText,GitBranch,LogOut,ShieldCheck,Sparkles,ArrowRight,Loader2,CheckCircle2,AlertCircle,CalendarClock,Search,Download,Filter,UserRound,ChevronRight,BrainCircuit,SlidersHorizontal,Database} from 'lucide-react';
 import {ForecastQualityCard,ScenarioCapacityChart,type ForecastQuality} from './components/OperationsAnalytics';
@@ -68,6 +69,9 @@ export default function App(){
   const [aiStatus,setAiStatus]=useState<{configured:boolean;remaining:number;dailyLimit:number}|null>(null);
   const [aiMessages,setAiMessages]=useState<AiMessage[]>([]);
   const [chartState,setChartState]=useState<ChartRequest|null>(null);
+  const [aiSelection,setAiSelection]=useState('auto'),[savedStudies,setSavedStudies]=useState<SavedStudy[]>([]),[savedSource,setSavedSource]=useState<CopilotSource|null>(null),[aiSimulation,setAiSimulation]=useState<CopilotSource|null>(null);
+  const [savedAggregate,setSavedAggregate]=useState<Scenario|null>(null);
+  const [sourceError,setSourceError]=useState('');
   const calculatedPlans=useRef<Partial<Record<'daily'|'shift',Input>>>({});
   const lastChartSource=useRef<ChartSource>('aggregate');
   const [historySearch,setHistorySearch]=useState(''),[historyStatus,setHistoryStatus]=useState('ALL');
@@ -97,7 +101,7 @@ export default function App(){
   const resultStale=!!selected&&resultKey!==null&&(resultKey!==inputKey||!forecastReady);
   const canAnalyze=!!targetDay&&!!title.trim()&&forecastReady&&Number.isInteger(effectiveBaseline)&&effectiveBaseline>=0&&effectiveBaseline<=100000&&resourceValid;
   const canSave=!!selected&&isPreview&&!isVisitor&&session.user.role!=='ADMIN'&&!resultStale&&canAnalyze;
-  function resetPrivateState(){planningDrafts.current={};calculatedPlans.current={};lastChartSource.current='aggregate';setChartState(null);setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
+  function resetPrivateState(){setAiSelection('auto');setSavedStudies([]);setSavedSource(null);setSavedAggregate(null);setAiSimulation(null);setSourceError('');planningDrafts.current={};calculatedPlans.current={};lastChartSource.current='aggregate';setChartState(null);setResourceOverride(null);setScenarios([]);setSelected(null);setForecast(null);setForecastLoading(false);setForecastError('');setResultKey(null);setDemandSource('history');setInsight(null);setAiStatus(null);setAiMessages([]);setError('');setNotice('');setTab('overview');setBusy(false);setSidebarOpen(false);}
   // Direct account switch: one click always displays the login screen.
   function revokeActiveSession(){
     // Revoke on the server, but never trap the user in a broken session if offline.
@@ -135,6 +139,12 @@ export default function App(){
   },[token]);
   useEffect(()=>{request<ForecastQuality>('/public/forecast-quality').then(setForecastQuality).catch(()=>setForecastQuality({sampleCount:0,mae:null,mape:null,rmse:null,bias:null,model:'N/A',message:'No forecast evaluation available.'}));},[]);
   useEffect(()=>{if(!token){setAiStatus(null);return;}let alive=true;request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).then(x=>{if(alive)setAiStatus(x)}).catch(()=>{});return ()=>{alive=false}},[token]);
+  useEffect(()=>{
+    if(tab!=='ai'||!token){if(!token)setSavedStudies([]);return;}
+    let active=true;const expected=revision.current;
+    request<SavedStudy[]>('/studies','GET',undefined,token).then(rows=>{if(active&&expected===revision.current){setSavedStudies(rows.filter(x=>x.kind==='PRIORITY'&&x.inputSnapshot?.timeModel===true));setSourceError('');}}).catch(()=>{if(active&&expected===revision.current)setSourceError('Saved planning records could not be loaded.');});
+    return ()=>{active=false};
+  },[tab,token]);
   async function doAction(action:(expected:number)=>Promise<void>){const expected=revision.current;setError('');setNotice('');setBusy(true);try{await action(expected)}catch(e){if(expected!==revision.current)return;if(e instanceof ApiError&&e.status===401){switchAccount()}else setError(e instanceof Error?e.message:'Action failed.')}finally{if(expected===revision.current)setBusy(false)}}
   function continueToDaily(){if(!allowedTabs.includes('capacity')||!forecastReady||!targetDay||!Number.isInteger(projectedDemand)||projectedDemand<0||projectedDemand>100000)return;planningDrafts.current.daily=forecastPlanningDraft(projectedDemand,targetDay,planningDrafts.current.daily);delete planningDrafts.current.shift;delete calculatedPlans.current.daily;delete calculatedPlans.current.shift;setChartState(null);navigate('capacity');}
   function navigate(t:Tab){if(!allowedTabs.includes(t))return;setTab(t);setSidebarOpen(false);}
@@ -161,7 +171,7 @@ export default function App(){
     setDemandSource(source);
   }
   function showResult(s:Scenario,key:string){
-    setSelected(s);setResultKey(key);setInsight(null);setAiMessages([]);setChartState(null);lastChartSource.current='aggregate';setReportOpen(false);
+    setSelected(s);setResultKey(key);setInsight(null);setAiSimulation(null);setAiSelection('auto');setSavedSource(null);setSavedAggregate(null);setAiMessages([]);setChartState(null);lastChartSource.current='aggregate';setReportOpen(false);
     setSelectedDoctors(s.recommendation.recommended?.doctors??s.alternatives.find(a=>a.eligible)?.doctors??0);
   }
   async function runScenario(e:FormEvent){
@@ -188,62 +198,113 @@ export default function App(){
     });
   }
   async function selectScenario(s:Scenario){await doAction(async expected=>{const result=await request<Scenario>('/scenarios/'+s.id,'GET',undefined,token);if(expected!==revision.current)return;setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));setTab('scenario')});}
-  async function selectScenarioForAi(id:string){
-    const found=scenarios.find(s=>s.id===id);
-    if(!found)return;
-    await doAction(async expected=>{
-      const result=await request<Scenario>('/scenarios/'+encodeURIComponent(id),'GET',undefined,token);
-      if(expected!==revision.current)return;
-      setDemandSource('manual');setBaseline(result.baselineDemand);setTitle(result.title);setTargetDay(result.targetDay.slice(0,10));setGrowth(result.growthPercent);setResourceOverride(result.assumptions);
-      showResult(result,makeKey(result.title,result.targetDay.slice(0,10),'manual',result.baselineDemand,result.growthPercent,result.assumptions));
-      setTab('ai');
-    });
+  const currentAggregate=resultStale?null:selected;
+  const aggregateSource=(s:Scenario):CopilotSource=>({kind:'aggregate',input:{demand:s.demand,assumptions:s.assumptions}});
+  const latestKind:ChartSource=lastChartSource.current==='aggregate'&& !currentAggregate
+    ?calculatedPlans.current.shift?'shift':calculatedPlans.current.daily?'daily':'history':lastChartSource.current;
+  function sourceFor(key:string):CopilotSource|null{
+    if(key==='auto')key=latestKind;
+    if(key==='custom')return {kind:'custom'};
+    if(key.startsWith('study:')||key.startsWith('scenario:'))return savedSource;
+    if(key==='aggregate')return currentAggregate?aggregateSource(currentAggregate):null;
+    if(key==='daily'||key==='shift'){const input=calculatedPlans.current[key];return input?{kind:'priority',input}:null;}
+    if(key==='history'||key==='forecast')return forecast?{kind:'forecast',input:{targetDay:forecast.targetDay,predictedVisits:forecast.predictedVisits,model:forecast.model}}:null;
+    return null;
+  }
+  const baseAiSource=sourceFor(aiSelection),activeAiSource=aiSimulation??baseAiSource;
+  const sourceOptions:SourceOption[]=[
+    {value:'auto',label:tr('Auto · Latest calculated plan')},
+    ...(calculatedPlans.current.daily?[{value:'daily',label:tr('Latest Daily Planning')}]:[]),
+    ...(calculatedPlans.current.shift?[{value:'shift',label:tr(calculatedPlans.current.shift.event?'Latest revised Shift Allocation':'Latest Shift Allocation')}]:[]),
+    ...(currentAggregate?[{value:'aggregate',label:tr('Latest aggregate scenario')}]:[]),
+    ...(forecast||summary?.daily.length?[{value:'history',label:tr('Forecast / Visit History')}]:[]),
+    {value:'custom',label:tr('Custom Scenario')},
+    ...savedStudies.map(x=>({value:'study:'+x.id,label:tr('Saved')+' · '+(x.inputSnapshot.event?tr('Reallocation'):x.inputSnapshot.mode==='daily'?tr('Daily Planning'):tr('Shift Allocation'))+' · '+x.name+' · '+x.createdAt.slice(0,10)})),
+    ...scenarios.map(x=>({value:'scenario:'+x.id,label:tr('Saved')+' · '+x.title+' · '+x.targetDay.slice(0,10)}))
+  ];
+  function resetAiSimulation(){setAiSimulation(null);setChartState(null);}
+  async function selectAiSource(key:string){
+    if(busy)return;
+    setAiSelection(key);setSavedSource(null);setSavedAggregate(null);setAiMessages([]);resetAiSimulation();setSourceError('');
+    if(key.startsWith('study:')||key.startsWith('scenario:')){
+      await doAction(async expected=>{
+        if(key.startsWith('study:')){
+          const record=await request<SavedStudy>('/studies/'+encodeURIComponent(key.slice(6)),'GET',undefined,token);
+          if(expected!==revision.current)return;
+          if(record.kind!=='PRIORITY'||!record.inputSnapshot?.timeModel)throw Error('Unsupported saved planning model.');
+          setSavedSource({kind:'priority',input:record.inputSnapshot});
+        }else{
+          const record=await request<Scenario>('/scenarios/'+encodeURIComponent(key.slice(9)),'GET',undefined,token);
+          if(expected!==revision.current)return;
+          setSavedAggregate(record);setSavedSource(aggregateSource(record));
+        }
+      });
+    }
+  }
+  function chartSourceOf(source:CopilotSource|null):ChartSource{
+    return source?.kind==='priority'?source.input.mode:source?.kind==='aggregate'?'aggregate':'history';
+  }
+  async function chartContextFor(source:CopilotSource|null){
+    let agg:Aggregate|null=aiSelection.startsWith('scenario:')?savedAggregate:currentAggregate;
+    if(source?.kind==='aggregate'){
+      const a=source.input;
+      agg=await request<Aggregate>('/public/evaluate','POST',{title:agg?.title??'AI simulation',targetDay:agg?.targetDay.slice(0,10)??targetDay,baselineDemand:a.demand,growthPercent:0,...a.assumptions});
+    }
+    const history=summary?.daily??[];
+    return {aggregate:agg,daily:source?.kind==='priority'&&source.input.mode==='daily'?source.input:calculatedPlans.current.daily,shift:source?.kind==='priority'&&source.input.mode==='shift'?source.input:calculatedPlans.current.shift,history,forecast:source?.kind==='forecast'?{targetDay:source.input.targetDay,predictedVisits:source.input.predictedVisits}:forecast};
   }
   async function converseWithAi(){
     if(busy||question.trim().length<4)return;
-    const prompt=question.trim();
-    const fallback=lastChartSource.current==='aggregate'&&(!selected||resultStale)?calculatedPlans.current.shift?'shift':calculatedPlans.current.daily?'daily':'history':lastChartSource.current;
-    const spec=chartCommand(prompt,chartState,fallback);
-    if(spec){
-      await doAction(async expected=>{
-        const id=Date.now()+aiMessages.length*2;
-        try{
-          const output=await buildChart(spec,{aggregate:resultStale?null:selected,daily:calculatedPlans.current.daily,shift:calculatedPlans.current.shift,history:summary?.daily??[],forecast});
-          if(expected!==revision.current)return;
-          setChartState(output.state??spec);
-          setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:output.notes.join('\n'),visual:output.visual}]);
-        }catch(e){
-          if(expected!==revision.current)return;
-          setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',text:e instanceof Error?e.message:tr('Chart request could not be completed.')}]);
-        }
-        setQuestion('');
-      });
-      return;
-    }
-    if(!selected||resultStale||(!isVisitor&&isPreview))return;
-    const history=aiMessages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,500)}));
+    const prompt=question.trim(),lang=questionLanguage(prompt),vi=lang==='vi';
+    const isReset=/\b(reset|restore original|quay ve|khoi phuc|dat lai)\b/.test(prompt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+    const source=isReset?baseAiSource:activeAiSource;
+    const fallback=chartSourceOf(source);
+    const previous=chartState?.source===fallback?chartState:null;
+    const parsedChart=chartCommand(prompt,previous,fallback);
+    // A fresh question about productivity/urgency/reserves goes through the parameter interpreter.
+    // Keep chart follow-ups for explicit visualization and presentation changes.
+    const normalized=prompt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+    const parameterEdit=/\d/.test(normalized)&&/\b(utilization|ty le huu dung|nang suat|productivity|minutes per|phut|visits per|luot\/|luot moi|luot kham\/|moi bac si|each doctor|per doctor|routine rate|urgent rate|reserve doctors|bac si du phong|uu tien|urgent|priority)\b/.test(normalized);
+    const explicitChart=/\b(chart|graph|plot|infographic|bieu do|do thi|hinh anh|heatmap|radar|scatter|stacked|table|bang so sanh|ve)\b/.test(normalized);
+    const useChart=!!parsedChart&&(!parameterEdit||!source||source.kind==='forecast')&&!isReset;
     await doAction(async expected=>{
-      let result:AiAnswer;
-      if(isVisitor){
-        const r=selected.recommendation.recommended;
-        result={source:'RULE_BASED_FALLBACK',reason:'PUBLIC_PREVIEW',
-          answer:r?'Using synthetic data, the option with '+r.doctors+' doctors has a capacity of '+r.capacity+' visits for a demand of '+selected.demand+' visits. Shortfall: '+r.gap+' visits; additional cost: '+money(r.addedCostVnd)+'. Sign in to use OpenAI for conversational what-if analysis.':'No feasible option. Adjust resources and try again.',
-          warnings:['Rule-based explanation, not OpenAI.'],nextActions:['Sign in and save a scenario to use AI.'],
-          intent:{kind:'explain',demandChangePercent:null,absoluteDemand:null,doctorDelta:null,roomDelta:null,topic:''},intentSource:'LOCAL',
-          evidence:{currentDemand:selected.demand,originalRecommendation:selected.recommendation.recommended,currentAssumptions:selected.assumptions,comparison:null,note:tr("Public preview")},disclaimer:'Synthetic demo',cached:false};
-      }else{
-        result=await request<AiAnswer>('/ai/converse/'+encodeURIComponent(selected.id),'POST',{question:prompt,history},token);
+      const id=Date.now()+aiMessages.length*2;
+      const add=(message:Omit<AiMessage,'id'|'role'>)=>setAiMessages(previous=>[...previous.slice(-12),{id,role:'user',text:prompt},{id:id+1,role:'assistant',...message}]);
+      try{
+        if(isReset){
+          resetAiSimulation();add({text:vi?'Đã quay về giả định gốc của nguồn đang chọn.':'Restored the original assumptions of the selected source.',language:lang});
+        }else if(useChart&&parsedChart){
+          const spec={...parsedChart,source:aiSelection==='auto'&&!aiSimulation?parsedChart.source:fallback};
+          if(source?.kind==='custom')throw Error(vi?'Nhập giả định cho kịch bản riêng trước khi tạo biểu đồ.':'Create the custom scenario before generating a chart.');
+          const output=await buildChart(spec,await chartContextFor(source),lang);
+          if(expected!==revision.current)return;
+          setChartState(output.state??spec);add({text:output.notes.join('\n'),visual:{...output.visual,language:lang},language:lang});
+        }else if(!source){
+          add({text:vi?'Chọn kế hoạch đã tính hoặc đã lưu, hoặc chọn Custom Scenario.':'Select a calculated or saved plan, or choose Custom Scenario.',language:lang});
+        }else{
+          const history=aiMessages.slice(-6).map(m=>({role:m.role,text:m.text.slice(0,500)}));
+          const result=await request<CopilotAnswer>(isVisitor?'/public/copilot':'/ai/plan-converse','POST',{source,question:prompt,history},token||undefined);
+          if(expected!==revision.current)return;
+          if(result.next&&result.summary)setAiSimulation(result.next);
+          setChartState(null);
+          let visual:AiMessage['visual'];
+          if(result.comparison.length){
+            visual={kind:'shortfall',format:'bar',title:vi?'So sánh năng suất và thiếu hụt':'Productivity and shortage comparison',source:sourceDetails(result.next??source,lang),unit:'visits',categoryLabel:vi?'Lượt/BS/8h':'Visits/doctor/8h',rows:result.comparison.map(x=>({label:String(x.rate),value:x.shortfall})),language:lang};
+          }else if(explicitChart&&result.next&&result.summary&&result.next.kind!=='forecast'&&result.next.kind!=='custom'){
+            const spec={...(parsedChart??chartDefaults(chartSourceOf(result.next))),source:chartSourceOf(result.next),demandPercent:0,absoluteDemand:null,doctors:null,doctorDelta:0,rooms:null,roomDelta:0,productivityPercent:0,costPercent:0,windowIndex:-1};
+            const output=await buildChart(spec,await chartContextFor(result.next),lang);visual={...output.visual,language:lang};setChartState(output.state??spec);
+          }
+          if(expected!==revision.current)return;
+          add({text:result.answer,visual,origin:result.source,language:result.language});
+        }
+      }catch(e){
+        if(expected!==revision.current)return;
+        const detail=e instanceof Error?e.message:'';
+        add({text:vi?'Không thể thực hiện yêu cầu với nguồn và thông số hiện tại. Kiểm tra lại giới hạn hoặc chọn nguồn phù hợp.':detail||'Unable to analyze the selected source.',language:lang});
       }
       if(expected!==revision.current)return;
-      const id=Date.now()+aiMessages.length*2;
-      setAiMessages(previous=>[...previous.slice(-12),
-        {id,role:'user',text:prompt},
-        {id:id+1,role:'assistant',text:result.answer,response:result}]);
       setQuestion('');
-      if(!isVisitor){
-        const status=await request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).catch(()=>null);
-        if(expected===revision.current&&status)setAiStatus(status);
-      }
+      if(!isVisitor){const status=await request<{configured:boolean;remaining:number;dailyLimit:number}>('/ai/status','GET',undefined,token).catch(()=>null);if(expected===revision.current&&status)setAiStatus(status);}
     });
   }
   async function generateInsight(){
@@ -315,16 +376,16 @@ export default function App(){
     onRefresh={()=>void doAction(async expected=>{await refresh(token,expected);if(expected===revision.current)setNotice('Data refreshed.');})}
     onSelect={item=>{const full=scenarios.find(s=>s.id===item.id);if(full)void selectScenario(full)}}/>}
   {tab==='data'&&allowedTabs.includes('data')&&<HistoricalVisitsPanel token={token} role={session.user.role} onChanged={async()=>{const expected=revision.current;setForecast(null);setHistoryVersion(v=>v+1);await refresh(token,expected);const q=await request<ForecastQuality>('/public/forecast-quality');if(expected===revision.current)setForecastQuality(q);}}/>}
-  {tab==='capacity'&&<PriorityPlanning onCalculated={p=>{calculatedPlans.current.daily=p;lastChartSource.current='daily';setChartState(null);}} mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
-  {tab==='shifts'&&<PriorityPlanning onCalculated={p=>{calculatedPlans.current.shift=p;lastChartSource.current='shift';setChartState(null);}} mode="shift" draft={planningDrafts.current.shift} onDraft={d=>{planningDrafts.current.shift=d;}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='capacity'&&<PriorityPlanning onCalculated={p=>{calculatedPlans.current.daily=p;lastChartSource.current='daily';setAiSelection('auto');setAiSimulation(null);setAiMessages([]);setChartState(null);}} mode="daily" draft={planningDrafts.current.daily} onDraft={d=>{planningDrafts.current.daily=d;}} onContinue={d=>{planningDrafts.current.shift=d;navigate('shifts');}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
+  {tab==='shifts'&&<PriorityPlanning onCalculated={p=>{calculatedPlans.current.shift=p;lastChartSource.current='shift';setAiSelection('auto');setAiSimulation(null);setAiMessages([]);setChartState(null);}} mode="shift" draft={planningDrafts.current.shift} onDraft={d=>{planningDrafts.current.shift=d;}} token={session.user.role==='ADMIN'?'':token} onSaved={()=>navigate('studies')}/>}
 
   {tab==='studies'&&!isVisitor&&<StudiesInbox token={token} role={session.user.role}/>}
   {tab==='ai'&&<AiWorkspace
-    scenarios={scenarios} selected={resultStale?null:selected} previewOnly={!isVisitor&&isPreview} chartState={chartState} chartSources={{aggregate:!!selected&&!resultStale,daily:!!calculatedPlans.current.daily,shift:!!calculatedPlans.current.shift,history:!!summary?.daily.length}} messages={aiMessages} status={aiStatus}
+    selection={aiSelection} sourceOptions={sourceOptions} source={activeAiSource} sourceError={sourceError} simulated={!!aiSimulation} onResetSource={resetAiSimulation} onSource={key=>void selectAiSource(key)}
+    chartState={chartState} chartSources={{aggregate:!!currentAggregate||activeAiSource?.kind==='aggregate',daily:!!calculatedPlans.current.daily||activeAiSource?.kind==='priority'&&activeAiSource.input.mode==='daily',shift:!!calculatedPlans.current.shift||activeAiSource?.kind==='priority'&&activeAiSource.input.mode==='shift',history:!!summary?.daily.length}} messages={aiMessages} status={aiStatus}
     visitor={isVisitor} busy={busy} question={question} onQuestion={setQuestion}
-    onChoose={id=>void selectScenarioForAi(id)}
     onAnalyze={()=>void converseWithAi()}
-    onClear={()=>{setAiMessages([]);setChartState(null);}}
+    onClear={()=>{setAiMessages([]);resetAiSimulation();}}
     onScenario={()=>navigate('scenario')} onLogin={switchAccount}/>}
   {tab==='scenario'&&<div className="two-col forecast-workspace"><div className="left-stack"><form className="card panel" onSubmit={runScenario}>
     <div className="panel-head"><div><h2>{tr("STEP 1 · FORECAST")}</h2><p className="muted">{tr("Weekday Mean (4) · Moving Average (7) · What-if Analysis")}</p></div><CalendarClock size={19} className="muted"/></div>
