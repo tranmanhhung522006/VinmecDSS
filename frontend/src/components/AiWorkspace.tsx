@@ -96,7 +96,7 @@ export default function AiWorkspace({selection,sourceOptions,source,sourceError,
     <section className="card ai-copilot-shell">
       <header className="copilot-top">
         <div className="copilot-identity"><div className="copilot-mark"><BrainCircuit size={24}/></div><div><h2>{tr("AI Advisor")}</h2><p>LLM Advisory + DSS Engine</p></div></div>
-        <div className="copilot-top-actions"><div className="copilot-status"><span className={'copilot-dot '+(!visitor&&status?.configured?'online':'')}/><span>{visitor?tr('Rule-based preview'):status?.configured?tr('AI configured'):tr('AI configuration unconfirmed')}</span>{!visitor&&status?.configured&&<small>{status.remaining}/{status.dailyLimit}</small>}</div><button className="secondary copilot-new" type="button" disabled={busy||(!messages.length&&!simulated)} onClick={()=>{onClear();composer.current?.focus();}}><Plus size={16}/>{tr('New conversation')}</button></div>
+        <div className="copilot-top-actions"><div className="copilot-status"><span className={'copilot-dot '+(!visitor&&status?.configured?'online':'')}/><span>{visitor?tr('Rule-based preview'):status?.configured?tr('AI configured'):tr('AI configuration unconfirmed')}</span>{!visitor&&status?.configured&&<small>{status.remaining}/{status.dailyLimit}</small>}</div><button className="secondary copilot-new" type="button" disabled={busy||(!messages.length&&!simulated)} onClick={()=>{onClear();onQuestion('');setToolsOpen(false);composer.current?.focus();}}><Plus size={16}/>{tr('New conversation')}</button></div>
       </header>
       <div className="copilot-context">
         <label className="copilot-source-picker"><span><Database size={15}/>{tr('Analysis source')}</span><select value={selection} disabled={busy} onChange={e=>onSource(e.target.value)}>{sourceOptions.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
@@ -125,7 +125,7 @@ export default function AiWorkspace({selection,sourceOptions,source,sourceError,
           {busy&&<div className="copilot-loading" role="status"><span/><span/><span/><small>{tr('Analyzing…')}</small></div>}
         </div>
         <div className="copilot-bottom">
-          {source?.kind==='custom'&&<button type="button" className="secondary copilot-custom" disabled={busy} onClick={()=>choosePrompt(customExample)}><Calculator size={15}/>{tr('Insert custom example')}</button>}
+          {source?.kind==='custom'&&messages.length>0&&<button type="button" className="secondary copilot-custom" disabled={busy} onClick={()=>choosePrompt(customExample)}><Calculator size={15}/>{tr('Insert custom example')}</button>}
           <div className="copilot-tools">
             <button type="button" className="copilot-tool-toggle" aria-expanded={toolsOpen} aria-controls="copilot-tools-panel" onClick={()=>setToolsOpen(v=>!v)}><BarChart3 size={16}/>{tr('Analysis tools')}<ChevronDown size={15} className={toolsOpen?'is-open':''}/></button>
             {chartState&&<span className="copilot-chart-status">{tr('Last chart')}: {tr(sourceNames[chartState.source])} · {tr(chartState.format)} · {tr(chartState.metric)}{chartState.count!==null?' · '+chartState.count+' '+tr('options'):''}</span>}
